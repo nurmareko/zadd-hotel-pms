@@ -5,6 +5,13 @@ import { hotelTodayDateOnly, isValidISODateOnly, parseISODateOnly } from "@/lib/
 const VALID_PRESETS = ["today_arrivals", "today_departures", "in_house"] as const;
 export type ReservationListPreset = typeof VALID_PRESETS[number];
 
+export const RESERVATION_SORT_FIELDS = [
+  "reference", "type", "guest", "room", "roomType", "dates", "total", "balance", "status", "created",
+] as const;
+export type ReservationSortField = typeof RESERVATION_SORT_FIELDS[number];
+export type ReservationSortDir = "asc" | "desc";
+export type ReservationSortDirection = ReservationSortDir;
+
 export type ReservationListFilters = {
   page: number;
   q?: string;
@@ -16,6 +23,8 @@ export type ReservationListFilters = {
   checkOut?: string;
   preset?: ReservationListPreset;
   sort?: "newest" | "arrival";
+  sortBy?: ReservationSortField;
+  sortDir?: ReservationSortDirection;
 };
 
 const ACTIVE_STATUSES: ReservationStatus[] = [
@@ -23,6 +32,18 @@ const ACTIVE_STATUSES: ReservationStatus[] = [
   ReservationStatus.CHECKED_IN,
   ReservationStatus.CHECKED_OUT,
 ];
+
+function defaultSortDirection(field: ReservationSortField): ReservationSortDirection {
+  return field === "total" || field === "balance" || field === "created" ? "desc" : "asc";
+}
+
+function resolveSort(filters: ReservationListFilters) {
+  const arrival = filters.sort === "arrival" || (!filters.sort &&
+    (filters.preset === "today_arrivals" || filters.preset === "today_departures"));
+  const sortBy = filters.sortBy ?? (arrival ? "dates" : "created");
+  const sortDir = filters.sortDir ?? defaultSortDirection(sortBy);
+  return { sortBy, sortDir };
+}
 
 export function buildExportQuery(filters: ReservationListFilters): string {
   // Export includes all matching reservations, regardless of the list page.
@@ -35,14 +56,44 @@ export function buildExportQuery(filters: ReservationListFilters): string {
   if (filters.checkIn) query.set("checkIn", filters.checkIn);
   if (filters.checkOut) query.set("checkOut", filters.checkOut);
   if (filters.preset) query.set("preset", filters.preset);
+  const { sortBy, sortDir } = resolveSort(filters);
+  query.set("sortBy", sortBy);
+  query.set("sortDir", sortDir);
   return query.toString();
 }
 
 export function buildPageHref(filters: ReservationListFilters, targetPage: number): string {
   const query = new URLSearchParams(buildExportQuery(filters));
-  if (filters.sort) query.set("sort", filters.sort);
+
   query.set("page", targetPage.toString());
   return `/app/fo/reservasi/list?${query.toString()}`;
+}
+
+export function buildSortHref(filters: ReservationListFilters, field: ReservationSortField): string {
+  const current = resolveSort(filters);
+  const sortDir = current.sortBy === field
+    ? current.sortDir === "asc" ? "desc" : "asc"
+    : defaultSortDirection(field);
+  return buildPageHref({ ...filters, sortBy: field, sortDir }, 1);
+}
+
+export function buildReservationOrderBy(
+  filters: ReservationListFilters,
+): Prisma.ReservationOrderByWithRelationInput[] {
+  const { sortBy, sortDir } = resolveSort(filters);
+  const fields: Partial<Record<ReservationSortField, Prisma.ReservationOrderByWithRelationInput>> = {
+    reference: { reservationNo: sortDir },
+    type: { reservationType: sortDir },
+    guest: { guest: { fullName: sortDir } },
+    room: { room: { number: sortDir } },
+    roomType: { roomType: { name: sortDir } },
+    dates: { arrivalDate: sortDir },
+    status: { status: sortDir },
+    created: { createdAt: sortDir },
+  };
+  // Computed totals and balances are sorted by the caller, not database columns.
+  const primary = fields[sortBy];
+  return primary ? [primary, { id: "asc" }] : [{ id: "asc" }];
 }
 
 export function parseReservationListParams(
@@ -60,6 +111,12 @@ export function parseReservationListParams(
     ? rawPreset as ReservationListPreset
     : undefined;
   const sort = first(searchParams.sort);
+  const rawSortBy = first(searchParams.sortBy);
+  const canonicalField = RESERVATION_SORT_FIELDS.find((field) => field.toLowerCase() === rawSortBy?.toLowerCase());
+  const legacySort = rawSortBy === undefined && (sort === "newest" || sort === "arrival") ? sort : undefined;
+  const { sortBy } = resolveSort({ page: 1, preset, sort: legacySort, sortBy: canonicalField });
+  const rawSortDir = first(searchParams.sortDir)?.toLowerCase();
+  const sortDir = rawSortDir === "asc" || rawSortDir === "desc" ? rawSortDir : defaultSortDirection(sortBy);
   const page = parseInt(first(searchParams.page) ?? "", 10);
 
   return {
@@ -89,11 +146,9 @@ export function parseReservationListParams(
     checkIn: first(searchParams.checkIn)?.trim(),
     checkOut: first(searchParams.checkOut)?.trim(),
     preset,
-    sort: sort === "newest" || sort === "arrival"
-      ? sort
-      : preset === "today_arrivals" || preset === "today_departures"
-        ? "arrival"
-        : "newest",
+    sort: sortBy === "dates" ? "arrival" : "newest",
+    sortBy,
+    sortDir,
   };
 }
 

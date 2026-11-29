@@ -11,7 +11,8 @@ import { computeFolioTotals } from "@/lib/folio-totals";
 import { formatISODate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 
-import { buildReservationListWhere, parseReservationListParams } from "../(views)/list/query";
+import { buildReservationListWhere, buildReservationOrderBy, parseReservationListParams } from "../(views)/list/query";
+import { computedReservationIds, orderByReservationIds } from "../(views)/list/computed-sort";
 
 export const dynamic = "force-dynamic";
 
@@ -99,13 +100,17 @@ export async function GET(req: Request) {
     columns: CSV_COLUMNS,
     streamRows: async (enqueue) => {
       const settings = await prisma.hotelSettings.findUniqueOrThrow({ where: { id: 1 } });
+      const sortedIds = await computedReservationIds(where, filters, settings);
+      let offset = 0;
       let cursorId: number | undefined;
 
       while (true) {
+        const batchIds = sortedIds?.slice(offset, offset + BATCH_SIZE);
+        if (batchIds?.length === 0) break;
         const reservations = await prisma.reservation.findMany({
-          where,
+          where: batchIds ? { AND: [where, { id: { in: batchIds } }] } : where,
           take: BATCH_SIZE,
-          ...(cursorId ? { skip: 1, cursor: { id: cursorId } } : {}),
+          ...(!batchIds && cursorId ? { skip: 1, cursor: { id: cursorId } } : {}),
           select: {
             id: true,
             reservationNo: true,
@@ -128,9 +133,10 @@ export async function GET(req: Request) {
               },
             },
           },
-          orderBy: [{ arrivalDate: "asc" }, { id: "asc" }],
+          orderBy: buildReservationOrderBy(filters),
         });
-        if (reservations.length === 0) break;
+        if (batchIds) orderByReservationIds(reservations, batchIds);
+        if (reservations.length === 0 && !batchIds) break;
 
         const reservationIds = reservations.map((reservation) => reservation.id);
         const groupBookingIds = Array.from(
@@ -220,8 +226,12 @@ export async function GET(req: Request) {
         });
 
         enqueue(formatCsvChunk(CSV_COLUMNS, rows));
-        if (reservations.length < BATCH_SIZE) break;
-        cursorId = reservations[reservations.length - 1].id;
+        if (batchIds) {
+          offset += BATCH_SIZE;
+        } else {
+          if (reservations.length < BATCH_SIZE) break;
+          cursorId = reservations[reservations.length - 1].id;
+        }
       }
     },
   });

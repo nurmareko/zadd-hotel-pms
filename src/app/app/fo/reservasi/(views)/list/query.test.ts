@@ -1,9 +1,78 @@
 import { describe, expect, it } from "vitest";
 
-import { buildExportQuery, buildPageHref, buildReservationListWhere, parseReservationListParams } from "./query";
+import { RESERVATION_SORT_FIELDS, buildSortHref, buildReservationOrderBy, buildExportQuery, buildPageHref, buildReservationListWhere, parseReservationListParams } from "./query";
 
 const now = new Date("2026-09-23T06:00:00.000Z");
 const today = new Date("2026-09-23T00:00:00.000Z");
+
+ describe("reservation column sorting", () => {
+  it("exports the exact canonical fields", () => {
+    expect(RESERVATION_SORT_FIELDS).toEqual(["reference", "type", "guest", "room", "roomType", "dates", "total", "balance", "status", "created"]);
+  });
+
+  it.each(RESERVATION_SORT_FIELDS)("normalizes %s and direction", (sortBy) => {
+    expect(parseReservationListParams({ sortBy: sortBy.toUpperCase(), sortDir: "DESC" })).toMatchObject({ sortBy, sortDir: "desc" });
+    expect(parseReservationListParams({ sortBy, sortDir: "ASC" })).toMatchObject({ sortBy, sortDir: "asc" });
+  });
+
+  it.each(RESERVATION_SORT_FIELDS)("defaults invalid direction and new column %s consistently", (sortBy) => {
+    const sortDir = ["total", "balance", "created"].includes(sortBy) ? "desc" : "asc";
+    expect(parseReservationListParams({ sortBy, sortDir: "invalid" })).toMatchObject({ sortBy, sortDir });
+    expect(parseReservationListParams({ sortBy })).toMatchObject({ sortBy, sortDir });
+    const filters = parseReservationListParams({ sortBy: sortBy === "guest" ? "room" : "guest" });
+    const query = new URL(buildSortHref(filters, sortBy), "http://localhost").searchParams;
+    expect(query.get("sortBy")).toBe(sortBy);
+    expect(query.get("sortDir")).toBe(sortDir);
+    expect(query.get("page")).toBe("1");
+  });
+
+  it.each(["", "invalid", "createdAt", "__proto__"])("ignores legacy sort when explicit field %s is invalid", (sortBy) => {
+    expect(parseReservationListParams({ sortBy, sort: "arrival" })).toMatchObject({ sortBy: "created", sortDir: "desc" });
+    expect(parseReservationListParams({ sortBy, sort: "newest", preset: "today_departures" })).toMatchObject({ sortBy: "dates", sortDir: "asc" });
+  });
+
+  it("handles legacy overrides, explicit precedence, and repeated values", () => {
+    expect(parseReservationListParams({ sort: "arrival" })).toMatchObject({ sortBy: "dates", sortDir: "asc" });
+    expect(parseReservationListParams({ sort: "newest", preset: "today_arrivals" })).toMatchObject({ sortBy: "created", sortDir: "desc" });
+    expect(parseReservationListParams({ sortBy: ["ROOMTYPE", "total"], sortDir: ["ASC", "desc"], sort: "newest" })).toMatchObject({ sortBy: "roomType", sortDir: "asc" });
+    expect(parseReservationListParams({ preset: "in_house" })).toMatchObject({ sortBy: "created", sortDir: "desc" });
+  });
+
+  it.each(["asc", "desc"] as const)("toggles %s, resets pagination, and preserves all filters", (sortDir) => {
+    const filters = parseReservationListParams({ page: "8", q: "Sari & Co", status: "ALL", depositStatus: "PENDING", reservationType: "OTA", roomTypeId: "12", checkIn: "2026-09-20", checkOut: "2026-09-25", preset: "today_arrivals", sortBy: "roomType", sortDir });
+    const before = { ...filters };
+    const query = new URL(buildSortHref(filters, "roomType"), "http://localhost").searchParams;
+    expect(parseReservationListParams(Object.fromEntries(query))).toEqual({ ...filters, page: 1, sortDir: sortDir === "asc" ? "desc" : "asc" });
+    expect(filters).toEqual(before);
+    expect(query.has("sort")).toBe(false);
+    const exported = new URLSearchParams(buildExportQuery(filters));
+    expect(exported.has("page")).toBe(false);
+    expect(exported.has("sort")).toBe(false);
+    expect(parseReservationListParams(Object.fromEntries(exported))).toEqual({ ...filters, page: 1 });
+    expect(parseReservationListParams(Object.fromEntries(new URL(buildPageHref(filters, 4), "http://localhost").searchParams))).toEqual({ ...filters, page: 4 });
+  });
+
+  it.each(["asc", "desc"] as const)("maps database fields with %s and an ascending ID tie-breaker", (sortDir) => {
+    const expected = {
+      reference: { reservationNo: sortDir }, type: { reservationType: sortDir },
+      guest: { guest: { fullName: sortDir } }, room: { room: { number: sortDir } },
+      roomType: { roomType: { name: sortDir } }, dates: { arrivalDate: sortDir },
+      status: { status: sortDir }, created: { createdAt: sortDir },
+    };
+    for (const sortBy of RESERVATION_SORT_FIELDS) {
+      expect(buildReservationOrderBy({ page: 1, sortBy, sortDir })).toEqual(
+        sortBy === "total" || sortBy === "balance" ? [{ id: "asc" }] : [expected[sortBy], { id: "asc" }],
+      );
+    }
+  });
+
+  it("resolves optional sort fields for database ordering and links", () => {
+    expect(buildReservationOrderBy({ page: 1 })).toEqual([{ createdAt: "desc" }, { id: "asc" }]);
+    expect(buildReservationOrderBy({ page: 1, sort: "arrival" })).toEqual([{ arrivalDate: "asc" }, { id: "asc" }]);
+    expect(buildReservationOrderBy({ page: 1, preset: "today_departures" })).toEqual([{ arrivalDate: "asc" }, { id: "asc" }]);
+    expect(new URLSearchParams(buildExportQuery({ page: 2, sort: "arrival" })).get("sortBy")).toBe("dates");
+  });
+});
 
 describe("buildReservationListWhere", () => {
   it.each([undefined, "ALL", "NO_SHOW"] as const)("keeps in-house strictly checked-in with status %s", (status) => {
@@ -119,7 +188,8 @@ describe("reservation type and room type filters", () => {
     expect(buildReservationListWhere(parseReservationListParams(Object.fromEntries(query)), now)).toEqual(where);
     const pageQuery = new URL(buildPageHref(filters, 3), "http://localhost").searchParams;
     expect(pageQuery.get("page")).toBe("3");
-    expect(pageQuery.get("sort")).toBe("arrival");
+    expect(pageQuery.get("sortBy")).toBe("dates");
+    expect(pageQuery.get("sortDir")).toBe("asc");
     expect(buildReservationListWhere(parseReservationListParams(Object.fromEntries(pageQuery)), now)).toEqual(where);
   });
 });
@@ -164,7 +234,8 @@ describe("reservation list deposit filters", () => {
     expect(buildReservationListWhere(parseReservationListParams(Object.fromEntries(query)), now)).toEqual(buildReservationListWhere(filters, now));
     const pageQuery = new URL(buildPageHref(filters, 3), "http://localhost").searchParams;
     expect(pageQuery.get("depositStatus")).toBe(depositStatus);
-    expect(pageQuery.get("sort")).toBe("arrival");
+    expect(pageQuery.get("sortBy")).toBe("dates");
+    expect(pageQuery.get("sortDir")).toBe("asc");
     expect(pageQuery.get("page")).toBe("3");
   });
 
@@ -197,7 +268,7 @@ describe("reservation list query parameters", () => {
 
   it("preserves explicit sort across pagination", () => {
     const href = buildPageHref(parseReservationListParams({ sort: "arrival" }), 2);
-    expect(new URL(href, "http://localhost").searchParams.get("sort")).toBe("arrival");
+    expect(new URL(href, "http://localhost").searchParams.get("sortBy")).toBe("dates");
   });
   it.each([undefined, "", "0", "-2", "abc", "Infinity", "9".repeat(400)])("defaults invalid page %s to 1", (page) => {
     expect(parseReservationListParams({ page }).page).toBe(1);
@@ -213,25 +284,25 @@ describe("reservation list query parameters", () => {
 
   it("preserves every active filter when linking to another page", () => {
     const filters = parseReservationListParams({ q: "Sari & Co", status: "ALL", checkIn: "2026-09-20", checkOut: "2026-09-25", preset: "today_arrivals", page: "2" });
-    expect(buildPageHref(filters, 3)).toBe("/app/fo/reservasi/list?q=Sari+%26+Co&status=ALL&checkIn=2026-09-20&checkOut=2026-09-25&preset=today_arrivals&sort=arrival&page=3");
-    expect(buildPageHref(parseReservationListParams({}), 1)).toBe("/app/fo/reservasi/list?sort=newest&page=1");
+    expect(buildPageHref(filters, 3)).toBe("/app/fo/reservasi/list?q=Sari+%26+Co&status=ALL&checkIn=2026-09-20&checkOut=2026-09-25&preset=today_arrivals&sortBy=dates&sortDir=asc&page=3");
+    expect(buildPageHref(parseReservationListParams({}), 1)).toBe("/app/fo/reservasi/list?sortBy=created&sortDir=desc&page=1");
   });
 
   it("omits page from export and leaves the matching records unchanged", () => {
     const filters = parseReservationListParams({ q: "Sari", status: "ALL", page: "7" });
-    expect(buildExportQuery(filters)).toBe("q=Sari&status=ALL");
+    expect(buildExportQuery(filters)).toBe("q=Sari&status=ALL&sortBy=created&sortDir=desc");
     expect(buildReservationListWhere(filters)).toEqual(buildReservationListWhere({ ...filters, page: 1 }));
   });
   it("serializes all filters including the preset", () => {
     expect(buildExportQuery({ page: 2, q: "Sari & Co", status: "CHECKED_IN", checkIn: "2026-09-20", checkOut: "2026-09-25", preset: "today_arrivals" })).toBe(
-      "q=Sari+%26+Co&status=CHECKED_IN&checkIn=2026-09-20&checkOut=2026-09-25&preset=today_arrivals",
+      "q=Sari+%26+Co&status=CHECKED_IN&checkIn=2026-09-20&checkOut=2026-09-25&preset=today_arrivals&sortBy=dates&sortDir=asc",
     );
-    expect(buildExportQuery({ page: 1 })).toBe("");
+    expect(buildExportQuery({ page: 1 })).toBe("sortBy=created&sortDir=desc");
   });
 
   it("normalizes status and search and takes the first repeated parameter", () => {
     expect(parseReservationListParams({ q: [" Sari ", "other"], status: "checked_in", preset: ["today_departures", "today_arrivals"], checkIn: " 2026-09-20 " })).toEqual({
-      page: 1, q: "Sari", status: "CHECKED_IN", preset: "today_departures", sort: "arrival", checkIn: "2026-09-20", checkOut: undefined,
+      page: 1, q: "Sari", status: "CHECKED_IN", preset: "today_departures", sort: "arrival", sortBy: "dates", sortDir: "asc", checkIn: "2026-09-20", checkOut: undefined,
     });
   });
 

@@ -4,7 +4,8 @@ import { roundedFolioBalance } from "@/lib/folio-balance-display";
 import { formatISODate } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 
-import { buildReservationListWhere, parseReservationListParams } from "./query";
+import { buildReservationListWhere, buildReservationOrderBy, parseReservationListParams } from "./query";
+import { computedReservationIds, orderByReservationIds } from "./computed-sort";
 import { ReservationFilters } from "./reservation-filters";
 import { ReservationPagination } from "./reservation-pagination";
 import { ReservationTable, type ReservationGroup } from "./reservation-table";
@@ -24,10 +25,13 @@ export default async function ReservationListPage({
   const totalCount = await prisma.reservation.count({ where });
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const currentPage = Math.min(Math.max(1, filters.page), totalPages);
-  const [reservations, settings, roomTypes] = await Promise.all([
+  const settings = await prisma.hotelSettings.findUniqueOrThrow({ where: { id: 1 } });
+  const sortedIds = await computedReservationIds(where, filters, settings);
+  const pageIds = sortedIds?.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const [reservations, roomTypes] = await Promise.all([
     prisma.reservation.findMany({
-      where,
-      skip: (currentPage - 1) * PAGE_SIZE,
+      where: pageIds ? { AND: [where, { id: { in: pageIds } }] } : where,
+      skip: pageIds ? 0 : (currentPage - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       select: {
         id: true,
@@ -52,17 +56,16 @@ export default async function ReservationListPage({
           },
         },
       },
-      // The unique ID stabilizes page boundaries for matching dates.
-      orderBy: filters.sort === "arrival"
-        ? [{ arrivalDate: "asc" }, { id: "asc" }]
-        : [{ createdAt: "desc" }, { id: "desc" }],
+      orderBy: buildReservationOrderBy(filters),
     }),
-    prisma.hotelSettings.findUniqueOrThrow({ where: { id: 1 } }),
+
         prisma.roomType.findMany({
           select: { id: true, code: true, name: true },
           orderBy: { name: "asc" },
         }),
   ]);
+  if (pageIds) orderByReservationIds(reservations, pageIds);
+  const groupByArrival = filters.sortBy === "dates" && filters.sortDir === "asc";
   const reservationIds = reservations.map((reservation) => reservation.id);
   const nightlyTotals = reservationIds.length
     ? await prisma.reservationNight.groupBy({
@@ -130,7 +133,7 @@ export default async function ReservationListPage({
         )
       : null;
 
-    const dateKey = filters.sort === "arrival" ? formatISODate(reservation.arrivalDate) : "all";
+    const dateKey = groupByArrival ? formatISODate(reservation.arrivalDate) : "all";
 
     if (!currentGroup || currentGroup.dateKey !== dateKey) {
       currentGroup = {
@@ -172,7 +175,7 @@ export default async function ReservationListPage({
         resultCount={totalCount}
                 roomTypes={roomTypes}
       />
-      <ReservationTable groups={groups} groupByArrival={filters.sort === "arrival"} />
+      <ReservationTable groups={groups} groupByArrival={groupByArrival} filters={filters} sortBy={filters.sortBy} sortDir={filters.sortDir} />
       <ReservationPagination
         filters={filters}
         currentPage={currentPage}

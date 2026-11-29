@@ -1,6 +1,6 @@
 import type { DepositStatus, ReservationStatus, ReservationType } from "@prisma/client";
 import { differenceInCalendarDays } from "date-fns";
-import { CalendarX } from "lucide-react";
+import { CalendarX, ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
 import Link from "next/link";
 
 import { BookingStatusBadge, ReservationTypeBadge } from "@/components/status-badge";
@@ -14,6 +14,12 @@ import {
 
 
 import { ClickableReservationRow } from "./clickable-reservation-row";
+import {
+  buildSortHref,
+  type ReservationListFilters,
+  type ReservationSortField,
+
+} from "./query";
 
 export type ReservationRow = {
   id: number;
@@ -43,8 +49,13 @@ export type ReservationGroup = {
   rows: ReservationRow[];
 };
 
+type ReservationSortDir = NonNullable<ReservationListFilters["sortDir"]>;
+
 type ReservationTableProps = {
   groups: ReservationGroup[];
+  filters: ReservationListFilters;
+  sortBy?: ReservationSortField;
+  sortDir?: ReservationSortDir;
   groupByArrival?: boolean;
 };
 
@@ -61,7 +72,28 @@ const headerCellClass =
 const numericHeaderCellClass =
   "bg-slate-50 px-4 py-3 text-right text-xs font-semibold text-slate-600";
 
-export function ReservationTable({ groups, groupByArrival = true }: ReservationTableProps) {
+const columns: Array<{ field: ReservationSortField; label: string; numeric?: boolean }> = [
+  { field: "reference", label: "Reference" },
+  { field: "type", label: "Reservation Type" },
+  { field: "guest", label: "Guest Name" },
+  { field: "room", label: "Room" },
+  { field: "roomType", label: "Room Type" },
+  { field: "dates", label: "Check-in / Check-out" },
+  { field: "total", label: "Total (Rp)", numeric: true },
+  { field: "balance", label: "Balance Due (Rp)", numeric: true },
+  { field: "status", label: "Status" },
+];
+
+export function ReservationTable({
+  groups,
+  filters,
+  sortBy = filters.sortBy ?? (
+    filters.sort === "arrival" || (!filters.sort && (filters.preset === "today_arrivals" || filters.preset === "today_departures"))
+      ? "dates" : "created"
+  ),
+  sortDir = filters.sortDir ?? (["created", "total", "balance"].includes(sortBy) ? "desc" : "asc"),
+  groupByArrival = sortBy === "dates",
+}: ReservationTableProps) {
   const hasRows = groups.length > 0;
 
   if (!hasRows) {
@@ -90,37 +122,32 @@ export function ReservationTable({ groups, groupByArrival = true }: ReservationT
         <caption className="sr-only">
           {groupByArrival
             ? "Hotel reservations grouped by check-in date"
-            : "Hotel reservations, most recently created first"}
+            : "Hotel reservations"}
         </caption>
         <thead>
           <tr>
-            <th className={headerCellClass} scope="col">
-              Reference
-            </th>
-            <th className={headerCellClass} scope="col">
-              Reservation Type
-            </th>
-            <th className={headerCellClass} scope="col">
-              Guest Name
-            </th>
-            <th className={headerCellClass} scope="col">
-              Room
-            </th>
-            <th className={headerCellClass} scope="col">
-              Room Type
-            </th>
-            <th className={headerCellClass} scope="col">
-              Check-in / Check-out
-            </th>
-            <th className={numericHeaderCellClass} scope="col">
-              Total (Rp)
-            </th>
-            <th className={numericHeaderCellClass} scope="col">
-              Balance Due (Rp)
-            </th>
-            <th className={headerCellClass} scope="col">
-              Status
-            </th>
+            {columns.map(({ field, label, numeric }) => {
+              const active = sortBy === field;
+              const SortIcon = active
+                ? sortDir === "asc" ? ChevronUp : ChevronDown
+                : ChevronsUpDown;
+              return (
+                <th
+                  key={field}
+                  className={numeric ? numericHeaderCellClass : headerCellClass}
+                  scope="col"
+                  aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+                >
+                  <Link
+                    href={buildSortHref({ ...filters, sortBy, sortDir }, field)}
+                    className={`inline-flex min-h-11 desktop:min-h-0 items-center gap-1.5 rounded-sm hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${numeric ? "justify-end" : ""}`}
+                  >
+                    {label}
+                    <SortIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                  </Link>
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>

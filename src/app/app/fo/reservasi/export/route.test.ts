@@ -114,10 +114,105 @@ describe("reservation CSV export", () => {
     expect(findMany).toHaveBeenCalledTimes(1);
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
       take: 100,
-      orderBy: [{ arrivalDate: "asc" }, { id: "asc" }],
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     }));
     expect(nightlyGroupBy).not.toHaveBeenCalled();
     expect(reservationGroupBy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["sortBy=reference&sortDir=desc", { reservationNo: "desc" }],
+    ["sortBy=type&sortDir=asc", { reservationType: "asc" }],
+    ["sortBy=guest&sortDir=desc", { guest: { fullName: "desc" } }],
+    ["sortBy=room&sortDir=asc", { room: { number: "asc" } }],
+    ["sortBy=roomType&sortDir=desc", { roomType: { name: "desc" } }],
+    ["sortBy=dates&sortDir=desc", { arrivalDate: "desc" }],
+    ["sortBy=status&sortDir=asc", { status: "asc" }],
+    ["sortBy=created&sortDir=asc", { createdAt: "asc" }],
+    ["sort=arrival", { arrivalDate: "asc" }],
+    ["sort=newest", { createdAt: "desc" }],
+    ["preset=today_arrivals", { arrivalDate: "asc" }],
+    ["preset=today_departures", { arrivalDate: "asc" }],
+    ["sort=arrival&sortBy=created&sortDir=asc", { createdAt: "asc" }],
+    ["sortBy=invalid&sortDir=invalid", { createdAt: "desc" }],
+    ["sortBy=guest&sortDir=invalid", { guest: { fullName: "asc" } }],
+    ["sortBy=ROOMTYPE&sortDir=DESC", { roomType: { name: "desc" } }],
+    ["sortBy=guest&sortBy=created&sortDir=desc&sortDir=asc", { guest: { fullName: "desc" } }],
+  ])("honors CSV sort parameters in every cursor batch: %s", async (query, primary) => {
+    findMany.mockResolvedValueOnce(Array.from({ length: 100 }, (_, index) => reservation(index + 1)));
+    await readCsv(await GET(new Request(`${URL_BASE}?${query}&page=9`)));
+    expect(findMany).toHaveBeenCalledTimes(2);
+    for (const [args] of findMany.mock.calls) {
+      expect(args).toMatchObject({ take: 100, orderBy: [primary, { id: "asc" }] });
+    }
+    expect(findMany.mock.calls[0][0].skip).toBeUndefined();
+    expect(findMany.mock.calls[1][0]).toMatchObject({ cursor: { id: 100 }, skip: 1 });
+  });
+
+  it.each(["total", "balance"])("returns a header-only CSV for empty computed %s matches", async (sortBy) => {
+    expect(await readCsv(await GET(new Request(`${URL_BASE}?sortBy=${sortBy}`))))
+      .toBe(`\uFEFF${HEADERS.join(",")}`);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany.mock.calls[0][0].take).toBeUndefined();
+    expect(nightlyGroupBy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["total", "asc"], ["total", "desc"], ["balance", "asc"], ["balance", "desc"],
+    ["total", undefined], ["balance", undefined],
+  ])("globally ranks %s %s across computed batches and restores unordered database rows", async (sortBy, sortDir) => {
+    const candidates = Array.from({ length: 103 }, (_, index) => ({
+      ...reservation(index + 1, null, (index + 1) * 2000),
+      // Scalar rate order intentionally opposes the complete nightly-summary order.
+      rateAmount: decimal((104 - index) * 1000),
+    }));
+    const summaries = candidates.map(({ id }) => ({
+      reservationId: id, _count: { _all: 2 }, _sum: { rateAmount: decimal(id * 1000) },
+      _min: { date: new Date("2026-06-01T00:00:00.000Z") },
+      _max: { date: new Date("2026-06-02T00:00:00.000Z") },
+    }));
+    const expectedIds = Array.from({ length: 103 }, (_, index) => index + 1);
+    const direction = sortDir ?? "desc";
+    if ((sortBy === "total" && direction === "desc") || (sortBy === "balance" && direction === "asc")) {
+      expectedIds.reverse();
+    }
+    findMany.mockImplementation(async (args) => {
+      if (args.take === undefined) return [...candidates].reverse();
+      const ids: number[] = args.where.AND[1].id.in;
+      // Return every batch in the opposite order to its requested ranking.
+      return ids.map((id) => candidates[id - 1]).reverse();
+    });
+    nightlyGroupBy.mockImplementation(async (args) => {
+      const ids: number[] = args.where.reservationId.in;
+      return summaries.filter((row) => ids.includes(row.reservationId));
+    });
+    const query = `sortBy=${sortBy}${sortDir ? `&sortDir=${sortDir}` : ""}&page=9&status=CONFIRMED&roomTypeId=12`;
+    const csv = await readCsv(await GET(new Request(`${URL_BASE}?${query}`)));
+    const rows = expectedIds.map((id) => {
+      const row = expectedRow(id);
+      row[11] = id * 1000;
+      row[12] = 127351 - id * 2000;
+      return row;
+    });
+    expect(csv).toBe(generateCsv(columns, rows));
+    expect(csv.split("\r\n")).toHaveLength(104);
+    expect(findMany).toHaveBeenCalledTimes(3);
+    const where = { status: "CONFIRMED", roomTypeId: 12 };
+    expect(findMany.mock.calls[0][0].where).toEqual(where);
+    expect(findMany.mock.calls[0][0].take).toBeUndefined();
+    for (const [index, ids] of [expectedIds.slice(0, 100), expectedIds.slice(100)].entries()) {
+      const args = findMany.mock.calls[index + 1][0];
+      expect(args.where).toEqual({ AND: [where, { id: { in: ids } }] });
+      expect(args.take).toBe(100);
+      expect(args.cursor).toBeUndefined();
+      expect(args.skip).toBeUndefined();
+      expect(nightlyGroupBy).toHaveBeenNthCalledWith(index + (sortBy === "total" ? 2 : 1), {
+        by: ["reservationId"], where: { reservationId: { in: ids } },
+        _count: { _all: true }, _sum: { rateAmount: true }, _min: { date: true }, _max: { date: true },
+      });
+    }
+    expect(nightlyGroupBy).toHaveBeenCalledTimes(sortBy === "total" ? 3 : 2);
+    expect(findSettings).toHaveBeenCalledTimes(1);
   });
 
   it("streams real CSV with canonical nightly totals, rounded balances, escaping and no trailing newline", async () => {
@@ -195,7 +290,7 @@ describe("reservation CSV export", () => {
     expect(csv.split("\r\n")).toHaveLength(102);
     expect(findMany).toHaveBeenCalledTimes(2);
     for (const [query] of findMany.mock.calls) {
-      expect(query).toMatchObject({ take: 100, orderBy: [{ arrivalDate: "asc" }, { id: "asc" }] });
+      expect(query).toMatchObject({ take: 100, orderBy: [{ createdAt: "desc" }, { id: "asc" }] });
     }
     expect(findMany.mock.calls[0][0].cursor).toBeUndefined();
     expect(findMany.mock.calls[0][0].skip ?? 0).toBe(0);
