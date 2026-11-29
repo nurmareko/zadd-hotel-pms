@@ -22,37 +22,37 @@ const roles = [
 const users = [
   {
     username: "gm1",
-    fullName: "General Manager Demo",
+    fullName: "Arif Rahman",
     roleCode: "GM",
     password: "password123",
   },
   {
     username: "admin",
-    fullName: "Noah Py",
+    fullName: "Noah Pratama",
     roleCode: "ADMIN",
     password: "admin123",
   },
   {
     username: "fo1",
-    fullName: "Sheena Ringo",
+    fullName: "Sheena Pratama",
     roleCode: "FO",
     password: "fo123",
   },
   {
     username: "hk1",
-    fullName: "Mas Japran",
+    fullName: "Budi Santoso",
     roleCode: "HK",
     password: "hk123",
   },
   {
     username: "hk2",
-    fullName: "Nadia Housekeeper",
+    fullName: "Nadia Putri",
     roleCode: "HK",
     password: "hk2123",
   },
   {
     username: "hk3",
-    fullName: "Rizky Housekeeper",
+    fullName: "Rizky Firmansyah",
     roleCode: "HK",
     password: "hk3123",
   },
