@@ -112,17 +112,17 @@ type ReservationFormProps = {
 };
 
 const fieldScrollMarginClassName = "scroll-mt-24 scroll-mb-40";
-const fieldClassName = `h-11 desktop:h-10 rounded-md border-slate-300 bg-white text-sm focus:border-emerald-500 focus:ring-emerald-500 ${fieldScrollMarginClassName}`;
+const fieldClassName = `h-11 rounded-md border-slate-300 bg-white text-sm focus:border-emerald-500 focus:ring-emerald-500 ${fieldScrollMarginClassName}`;
 const textareaClassName = `min-h-20 rounded-md border-slate-300 bg-white text-sm focus:border-emerald-500 focus:ring-emerald-500 ${fieldScrollMarginClassName}`;
-const selectClassName = `h-11 desktop:h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm outline-none transition-colors focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${fieldScrollMarginClassName}`;
+const selectClassName = `h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm outline-none transition-colors focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${fieldScrollMarginClassName}`;
 const sectionTitleClassName = "text-base font-semibold text-slate-900";
 const cardClassName =
   "overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm";
 const cardHeaderClassName =
-  "flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 desktop:px-5";
-const cardContentClassName = "p-4 desktop:p-5";
+  "flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5";
+const cardContentClassName = "p-4 sm:p-5";
 const iconButtonClassName =
-  "inline-flex size-11 desktop:size-10 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex size-11 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50";
 
 const reservationTypeOptions = [
   { value: "INDIVIDUAL", label: "Individual" },
@@ -341,6 +341,10 @@ export function ReservationForm({
 
   const isViewMode = mode === "view";
   const isCreateMode = mode === "create";
+
+  const formSectionClassName = isCreateMode ? "min-w-0" : cardClassName;
+  const compactCardHeader = isCreateMode ? "flex flex-wrap items-center justify-between gap-1 px-2 pt-2 pb-1" : cardHeaderClassName;
+  const compactCardContent = isCreateMode ? "px-2 pb-2" : cardContentClassName;
 
   const reservationAsideStyle = {
     "--reservation-aside-top-offset": "1.25rem",
@@ -759,6 +763,7 @@ export function ReservationForm({
           const field = normalizedField as FieldPath<UnifiedReservationInput>;
 
           form.setError(field, { type: "server", message });
+
           form.setFocus(field);
         } else {
           toast.error(message);
@@ -770,6 +775,7 @@ export function ReservationForm({
   }
 
   function onInvalidSubmit(errors: FieldErrors<UnifiedReservationInput>) {
+
     const firstErrorField = firstReservationErrorField(errors)
       ?? (errors.advanceDepositAmount ? "advanceDepositAmount" : errors.depositMethod ? "depositMethod" : errors.depositReference ? "depositReference" : undefined);
     if (firstErrorField) {
@@ -955,14 +961,14 @@ export function ReservationForm({
           : "—";
   const reservationSummary = (
     <section
-      className={`${cardClassName} desktop:lg:rounded-none desktop:lg:border-0 desktop:lg:shadow-none`}
+      className={isCreateMode ? "min-w-0" : `${cardClassName} desktop:lg:rounded-none desktop:lg:border-0 desktop:lg:shadow-none`}
     >
-      <div className={cardHeaderClassName}>
+      <div className={compactCardHeader}>
         <h2 className={sectionTitleClassName}>Reservation Summary</h2>
       </div>
-      <div className={cardContentClassName}>
+      <div className={compactCardContent}>
         <dl aria-label="Reservation cost breakdown" className="text-sm">
-          <div className="space-y-3">
+          <div className={isCreateMode ? "space-y-2" : "space-y-3"}>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-slate-600">Room Total (Net)</dt>
               <dd className="num text-right font-medium text-slate-900">
@@ -983,7 +989,7 @@ export function ReservationForm({
             </div>
           </div>
 
-          <div className="mt-4 space-y-3 border-t border-slate-200 pt-4">
+          <div className={isCreateMode ? "mt-2 space-y-1 border-t border-slate-200 pt-2" : "mt-4 space-y-3 border-t border-slate-200 pt-4"}>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="font-semibold text-slate-900">Package Total</dt>
               <dd className="num text-right font-semibold text-slate-900">
@@ -998,7 +1004,7 @@ export function ReservationForm({
             </div>
           </div>
 
-          <div className="mt-4 border-t border-slate-200 pt-4">
+          <div className={isCreateMode ? "mt-2 border-t border-slate-200 pt-2" : "mt-4 border-t border-slate-200 pt-4"}>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="font-semibold text-slate-900">Balance Due</dt>
               <dd className="num text-right font-bold text-slate-900">
@@ -1010,10 +1016,9 @@ export function ReservationForm({
 
         {isCreateMode ? (
           <p className="mt-3 text-xs text-slate-500">
-            Package Total includes the arrangement allocation, not an additional charge.
             {collectDepositNow
-              ? " Balance Due is estimated after successful deposit collection on save. No payment has been recorded yet."
-              : " The deposit is planned, not paid. Balance Due remains the full package total until payment is collected."}
+              ? "Estimated balance after deposit collection on save. No payment recorded yet."
+              : "Deposit not collected. Full balance remains due."}
           </p>
         ) : null}
         {quoteError ? (
@@ -1031,121 +1036,168 @@ export function ReservationForm({
     </section>
   );
 
-  return (
-    <Form {...form}>
-      <form
-        id="reservation-form"
-        onSubmit={form.handleSubmit(onSubmit, onInvalidSubmit)}
-        className="flex flex-col gap-4"
-      >
-          <div className="grid gap-4 desktop:lg:grid-cols-[minmax(0,1fr)_360px] desktop:lg:items-start">
-            <div className="flex min-w-0 flex-col gap-4 desktop:lg:pt-px">
-                <section className={cardClassName} aria-labelledby="stay-details-title">
-              <div className={cardHeaderClassName}>
-                <h2 id="stay-details-title" className={sectionTitleClassName}>
-                  Stay Details
-                </h2>
-              </div>
-              <div className={cardContentClassName}>
-                <div className="grid items-start gap-3.5 desktop:xl:grid-cols-[minmax(0,1fr)_minmax(0,2.5fr)]">
-                  <FormField
-                    control={form.control}
-                    name="reservationType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          Reservation Type <RequiredMark />
-                        </FormLabel>
-                        <FormControl>
-                          <select className={selectClassName} disabled={isViewMode} {...field}>
-                            {reservationTypeOptions.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <div className="grid items-start gap-3.5 desktop:xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-                  <FormField
-                    control={form.control}
-                    name="arrivalDate"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          Arrival <RequiredMark />
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            type="date"
-                            className={fieldClassName}
-                            readOnly={isViewMode}
-                            {...field}
-                            onChange={(event) => {
-                              const nextArrival = event.target.value;
-                              field.onChange(nextArrival);
-
-                              if (isViewMode || !nextArrival) {
-                                return;
-                              }
-
-                              const currentDeparture = form.getValues("departureDate");
-
-                              if (!currentDeparture || currentDeparture <= nextArrival) {
-                                const bumped = dayAfter(nextArrival);
-
-                                if (bumped) {
-                                  form.setValue("departureDate", bumped, {
-                                    shouldValidate: true,
-                                  });
-                                }
-                              }
-                            }}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <div className="flex h-11 items-center justify-center self-end desktop:h-10">
-                    <span className="num rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-slate-600">
-                      {nights} nights
+  const arrangementField = (
+                      <FormField
+                        control={form.control}
+                        name="arrangementType"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>
+                              Arrangement <RequiredMark />
+                            </FormLabel>
+                            <FormControl>
+                              <select className={selectClassName} {...field}>
+                                {arrangementTypeOptions.map((option) => (
+                                  <option key={option.value} value={option.value}>
+                                    {option.label} — {formatIDR(option.price)} / guest / night
+                                  </option>
+                                ))}
+                              </select>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+  );
+  const arrangementBreakdown = (
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-slate-600" aria-label="Estimated arrangement allocation">
+                      <span className="font-medium">Arrangement allocation: {summaryAmountDisplay(inclusionTotal)}</span>
+                    <div>
+                      {isQuotePending ? (
+                        <p role="status" className="text-sm text-slate-500">Calculating estimate…</p>
+                      ) : quoteError ? (
+                        <p className="text-sm font-medium text-red-600">{quoteError}</p>
+                      ) : inclusionRooms.length > 0 ? (
+                        <div className="flex flex-wrap gap-x-3 gap-y-1">
+                          {inclusionRooms.map((room, index) => (
+                            <div
+                              key={`${index}-${room.pax}-${room.nights}`}
+                              className="num flex flex-wrap items-baseline gap-1"
+                            >
+                              <span>Room {index + 1}: {room.pax} pax × {formatIDR(room.unitPrice)} × {room.nights} nights = {formatIDR(room.total)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                    </div>
+  );
+  const advanceDepositPanel = (
+                <section className="border-b border-slate-200" aria-labelledby="advance-deposit-title" aria-describedby="advance-deposit-help">
+                  <div className={compactCardHeader}>
+                    <div className="contents">
+                      <h2 id="advance-deposit-title" className={sectionTitleClassName}>Advance Deposit</h2>
+                      <p id="advance-deposit-help" className="order-last w-full text-xs text-slate-500">
+                        Blank = first-night rate per room. Maximum: each room’s package total.
+                      </p>
+                    </div>
+                    <span className="num text-sm font-bold text-slate-900" aria-live="polite">
+                      {summaryAmountDisplay(resolvedDeposits.length === watchedRoomRows.length ? totalDeposit : null)}
                     </span>
                   </div>
+                  <div className={`${compactCardContent} grid items-start gap-2`}>
+                    <FormField
+                      control={form.control}
+                      name="advanceDepositAmount"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Deposit Amount (Rp per room)</FormLabel>
+                          <FormControl>
+                            <Input {...field} type="number" min={0} step="any" value={field.value ?? ""}
+                              onChange={(event) => field.onChange(event.target.value === "" ? undefined : Number(event.target.value))}
+                              placeholder="First-night rate" className={fieldClassName}
+                              disabled={isSubmitting || isCreated} aria-describedby={advanceDepositAmount === undefined ? "advance-deposit-help" : "advance-deposit-help deposit-amount-help"} />
+                          </FormControl>
+                          {advanceDepositAmount !== undefined ? (
+                            <p id="deposit-amount-help" className="text-xs text-slate-500">
+                              {formatIDR(advanceDepositAmount)} × {watchedRoomRows.length} rooms = {formatIDR(totalDeposit)}
+                            </p>
+                          ) : null}
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="collectDepositNow"
+                      render={({ field }) => (
+                        <FormItem>
+                          <div className="flex min-h-11 items-center gap-3">
+                            <FormControl>
+                              <input
+                                type="checkbox"
+                                name={field.name}
+                                ref={field.ref}
+                                checked={field.value ?? false}
+                                onBlur={field.onBlur}
+                                onChange={(event) => field.onChange(event.target.checked)}
 
-                  <FormField
-                    control={form.control}
-                    name="departureDate"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          Departure <RequiredMark />
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            type="date"
-                            className={fieldClassName}
-                            readOnly={isViewMode}
-                            min={minDeparture}
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                                className="size-4 accent-emerald-600"
+                                disabled={isSubmitting || isCreated}
+                              />
+                            </FormControl>
+                            <FormLabel className="flex min-h-11 flex-1 items-center">Collect advance deposit now</FormLabel>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    {collectDepositNow ? (
+                      <div className="grid gap-3 sm:grid-cols-2 desktop:xl:grid-cols-1">
+                        <FormField
+                          control={form.control}
+                          name="depositMethod"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Payment Method <RequiredMark /></FormLabel>
+                              <FormControl>
+                                <select
+                                  {...field}
+                                  value={field.value ?? ""}
+                                  onChange={(event) => field.onChange(event.target.value || undefined)}
+                                  className={selectClassName}
+                                  aria-required="true"
+                                  disabled={isSubmitting || isCreated}
+                                >
+                                  <option value="">Select a payment method</option>
+                                  <option value="CASH">Cash</option>
+                                  <option value="TRANSFER">Bank Transfer</option>
+                                  <option value="CARD">Payment Card</option>
+                                </select>
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="depositReference"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Payment Reference {depositMethod === "TRANSFER" ? <RequiredMark /> : "(optional)"}</FormLabel>
+                              <FormControl>
+                                <Input
+                                  {...field}
+                                  value={field.value ?? ""}
+                                  className={fieldClassName}
+                                  maxLength={100}
+                                  aria-required={depositMethod === "TRANSFER"}
+                                  disabled={isSubmitting || isCreated}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    ) : null}
                   </div>
-                </div>
-              </div>
-            </section>
+                </section>
+  );
 
-            <section className={cardClassName} aria-labelledby="guest-data-title">
-              <div className={cardHeaderClassName}>
+  const guestDetailsSection = (
+            <section className={formSectionClassName} aria-labelledby="guest-data-title">
+              <div className={compactCardHeader}>
                 <h2 id="guest-data-title" className={sectionTitleClassName}>
                   Guest Details
                 </h2>
@@ -1166,7 +1218,7 @@ export function ReservationForm({
                   />
                 )}
               </div>
-              <div className={cardContentClassName}>
+              <div className={compactCardContent}>
                 {isCreateMode && guestId != null && (
                   <div className="mb-4 flex flex-wrap items-center gap-2">
                     <span role="status" className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200">
@@ -1182,11 +1234,11 @@ export function ReservationForm({
                       Unlink (create new guest)
                     </Button>
                     <p className="w-full text-xs text-slate-600">
-                      Changes below will update the existing guest profile when the reservation is saved. Unlink to create a new guest without changing that profile.
+                      Saving updates this guest’s profile. Unlink to create a separate guest.
                     </p>
                   </div>
                 )}
-                <div className="grid gap-3.5 md:grid-cols-2">
+                <div className={isCreateMode ? "grid items-start gap-2 sm:grid-cols-2 xl:grid-cols-4" : "grid gap-3.5 md:grid-cols-2"}>
                   <FormField
                     control={form.control}
                     name="fullName"
@@ -1231,6 +1283,8 @@ export function ReservationForm({
                     )}
                   />
 
+                <div className={isCreateMode ? "contents" : "md:col-span-2"}>
+                  <div className={isCreateMode ? "contents" : "grid gap-3.5 md:grid-cols-2"}>
                   <FormField
                     control={form.control}
                     name="idType"
@@ -1271,7 +1325,7 @@ export function ReservationForm({
                             {...field}
                           />
                         </FormControl>
-                        {isCreateMode ? <p id="optional-id-help" className="text-xs text-slate-500">ID details are optional when reserving. Complete the required guest identification before check-in.</p> : null}
+                        {isCreateMode ? <p id="optional-id-help" className="text-xs text-slate-500">ID required before check-in.</p> : null}
                         <FormMessage />
                       </FormItem>
                     )}
@@ -1317,7 +1371,7 @@ export function ReservationForm({
                     )}
                   />
 
-                  <div className="md:col-span-2">
+                  <div className={isCreateMode ? "min-w-0" : "md:col-span-2"}>
                     <FormField
                       control={form.control}
                       name="address"
@@ -1326,7 +1380,8 @@ export function ReservationForm({
                           <FormLabel>Address</FormLabel>
                           <FormControl>
                             <Textarea
-                              className={textareaClassName}
+                              className={cn(textareaClassName, isCreateMode && "h-11 min-h-11 resize-y field-sizing-fixed")}
+                              rows={isCreateMode ? 1 : undefined}
                               placeholder="Address as shown on ID"
                               readOnly={isViewMode}
                               {...field}
@@ -1338,7 +1393,7 @@ export function ReservationForm({
                     />
                   </div>
 
-                  <div className="md:col-span-2">
+                  <div className={isCreateMode ? "min-w-0" : "md:col-span-2"}>
                     <FormField
                       control={form.control}
                       name="notes"
@@ -1347,7 +1402,8 @@ export function ReservationForm({
                           <FormLabel>Notes (optional)</FormLabel>
                           <FormControl>
                             <Textarea
-                              className={textareaClassName}
+                              className={cn(textareaClassName, isCreateMode && "h-11 min-h-11 resize-y field-sizing-fixed")}
+                              rows={isCreateMode ? 1 : undefined}
                               placeholder="Special requests, late arrival, or reservation notes."
                               readOnly={isViewMode}
                               {...field}
@@ -1358,19 +1414,144 @@ export function ReservationForm({
                       )}
                     />
                   </div>
+                  </div>
+                </div>
                 </div>
               </div>
             </section>
+  );
 
-            <section className={cardClassName} aria-labelledby="rooms-title">
-              <div className={cardHeaderClassName}>
+  return (
+    <Form {...form}>
+      <form
+        id="reservation-form"
+        noValidate={isCreateMode}
+        onSubmit={(event) => form.handleSubmit(onSubmit, onInvalidSubmit)(event)}
+        className={cn(
+          "flex flex-col gap-4 [&_button]:min-h-11 [&_button]:min-w-11 [&_a]:min-h-11 [&_[data-slot=form-item]]:min-w-0",
+          isCreateMode && "gap-2 [&_[data-slot=form-item]]:gap-1 [&_label]:text-xs [&_h2]:text-sm [&_input]:text-[13px] [&_select]:text-[13px] [&_textarea]:text-[13px] [&_button]:text-[13px] [&_[data-slot=input]]:min-h-11",
+        )}
+      >
+          <div className={cn("grid", isCreateMode ? "gap-2 items-stretch desktop:xl:grid-cols-[minmax(0,1fr)_300px]" : "gap-4 items-start desktop:lg:grid-cols-[minmax(0,1fr)_360px]")}>
+            <div className={isCreateMode ? "min-w-0 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-sm" : "flex min-w-0 flex-col gap-4 desktop:lg:pt-px"}>
+            <section className={formSectionClassName} aria-labelledby="stay-details-title">
+              <div className={compactCardHeader}>
+                <h2 id="stay-details-title" className={sectionTitleClassName}>
+                  Stay Details
+                </h2>
+                {isCreateMode ? <span className="num text-xs font-medium text-slate-500">{nights} nights</span> : null}
+              </div>
+              <div className={compactCardContent}>
+                <div className={cn("grid items-start", isCreateMode ? "gap-2 sm:grid-cols-2 xl:grid-cols-4" : "gap-3.5 desktop:xl:grid-cols-[minmax(0,1fr)_minmax(0,2.5fr)]")}>
+                  <FormField
+                    control={form.control}
+                    name="reservationType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Reservation Type <RequiredMark />
+                        </FormLabel>
+                        <FormControl>
+                          <select className={selectClassName} disabled={isViewMode} {...field}>
+                            {reservationTypeOptions.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <div className={isCreateMode ? "contents" : "grid items-start gap-3.5 sm:grid-cols-2"}>
+                  <FormField
+                    control={form.control}
+                    name="arrivalDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Arrival <RequiredMark />
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            type="date"
+                            className={fieldClassName}
+                            readOnly={isViewMode}
+                            {...field}
+                            onChange={(event) => {
+                              const nextArrival = event.target.value;
+                              field.onChange(nextArrival);
+
+                              if (isViewMode || !nextArrival) {
+                                return;
+                              }
+
+                              const currentDeparture = form.getValues("departureDate");
+
+                              if (!currentDeparture || currentDeparture <= nextArrival) {
+                                const bumped = dayAfter(nextArrival);
+
+                                if (bumped) {
+                                  form.setValue("departureDate", bumped, {
+                                    shouldValidate: true,
+                                  });
+                                }
+                              }
+                            }}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <div className={cn("order-last items-center justify-center sm:col-span-2", isCreateMode ? "hidden" : "flex")}>
+                    <span className="num rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-slate-600">
+                      {nights} nights
+                    </span>
+                  </div>
+
+                  <FormField
+                    control={form.control}
+                    name="departureDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Departure <RequiredMark />
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            type="date"
+                            className={fieldClassName}
+                            readOnly={isViewMode}
+                            min={minDeparture}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  </div>
+                  {isCreateMode ? arrangementField : null}
+                </div>
+                {isCreateMode ? arrangementBreakdown : null}
+              </div>
+            </section>
+
+            {!isCreateMode ? guestDetailsSection : null}
+
+            <section className={formSectionClassName} aria-labelledby="rooms-title">
+              <div className={compactCardHeader}>
                 <h2 id="rooms-title" className={sectionTitleClassName}>
                   Room
                 </h2>
 
               </div>
 
-              <div className={`${cardContentClassName} flex flex-col gap-3`}>
+              <div className={cn(compactCardContent, "flex flex-col", isCreateMode ? "gap-2" : "gap-3")}>
                 {roomsFieldArray.fields.map((roomField, index) => {
                   const rowValue = watchedRoomRows[index];
                   const rowRoomTypeId = Number(rowValue?.roomTypeId || 0);
@@ -1394,9 +1575,9 @@ export function ReservationForm({
                   return (
                     <div
                       key={roomField.id}
-                      className="rounded-lg border border-slate-200 bg-slate-50/70 p-4"
+                      className={cn(isCreateMode && roomsFieldArray.fields.length === 1 ? "min-w-0" : "rounded-lg border border-slate-200 bg-slate-50/70", isCreateMode ? roomsFieldArray.fields.length > 1 && "p-3" : "p-4")}
                     >
-                      <div className="mb-4 flex items-center justify-between gap-3">
+                      <div className={cn("items-center justify-between gap-3", isCreateMode && roomsFieldArray.fields.length === 1 ? "hidden" : "flex", isCreateMode ? "mb-3" : "mb-4")}>
                         <div className="text-sm font-semibold text-slate-800">
                           Room {index + 1}
                           {rowRoomType ? (
@@ -1405,7 +1586,7 @@ export function ReservationForm({
                             </span>
                           ) : null}
                         </div>
-                        {isCreateMode ? (
+                        {isCreateMode && roomsFieldArray.fields.length > 1 ? (
                           <button
                             type="button"
                             className={iconButtonClassName}
@@ -1443,7 +1624,7 @@ export function ReservationForm({
                               <FormControl>
                                 <Input
                                   className={fieldClassName}
-                                  placeholder="Leave blank if the same as the lead guest"
+                                  placeholder="Same as lead guest"
                                   maxLength={100}
                                   {...field}
                                   value={field.value ?? ""}
@@ -1455,12 +1636,12 @@ export function ReservationForm({
                         />
                       ) : null}
 
-                      <div className="grid items-start gap-3.5 md:grid-cols-2 desktop:min-[1400px]:grid-cols-12">
+                      <div className={cn("grid items-start md:grid-cols-2", isCreateMode ? "gap-2 xl:grid-cols-6" : "gap-3 desktop:min-[1400px]:grid-cols-12")}>
                         <FormField
                           control={form.control}
                           name={`rooms.${index}.roomTypeId`}
                           render={({ field }) => (
-                            <FormItem className="desktop:min-[1400px]:col-span-3">
+                            <FormItem className={isCreateMode ? "xl:col-span-2" : "desktop:min-[1400px]:col-span-3"}>
                               <FormLabel>
                                 Room Type <RequiredMark />
                               </FormLabel>
@@ -1505,7 +1686,7 @@ export function ReservationForm({
                             );
 
                             return (
-                              <FormItem className="desktop:min-[1400px]:col-span-3">
+                              <FormItem className={isCreateMode ? "xl:col-span-2" : "desktop:min-[1400px]:col-span-3"}>
                                 <FormLabel>Room</FormLabel>
                                 <FormControl>
                                   <select
@@ -1576,7 +1757,7 @@ export function ReservationForm({
                           control={form.control}
                           name={`rooms.${index}.adults`}
                           render={({ field }) => (
-                            <FormItem className="desktop:min-[1400px]:col-span-2">
+                            <FormItem className={cn(!isCreateMode && "desktop:min-[1400px]:col-span-2")}>
                               <FormLabel>
                                 Adults <RequiredMark />
                               </FormLabel>
@@ -1599,7 +1780,7 @@ export function ReservationForm({
                           control={form.control}
                           name={`rooms.${index}.children`}
                           render={({ field }) => (
-                            <FormItem className="desktop:min-[1400px]:col-span-2">
+                            <FormItem className={cn(!isCreateMode && "desktop:min-[1400px]:col-span-2")}>
                               <FormLabel>
                                 Children <RequiredMark />
                               </FormLabel>
@@ -1631,8 +1812,8 @@ export function ReservationForm({
                                   ? Math.round(((standardRate - customRateNum) / standardRate) * 100)
                                   : 0;
                                 return (
-                                <FormItem className="md:col-span-2 desktop:min-[1400px]:col-span-6">
-                                  <FormLabel>Custom Room Rate (Rp / night)</FormLabel>
+                                <FormItem className="xl:col-span-3">
+                                  <FormLabel>Custom Rate (Rp / night)</FormLabel>
                                   <FormControl>
                                     <Input
                                       {...field}
@@ -1641,7 +1822,7 @@ export function ReservationForm({
                                       min={0}
                                       max={100_000_000}
                                       step={1}
-                                      placeholder="Automatically uses the standard rate"
+                                      placeholder="Standard rate"
                                       className={fieldClassName}
                                       aria-describedby={`custom-rate-hint-${index}`}
                                     />
@@ -1649,12 +1830,12 @@ export function ReservationForm({
                                   <p id={`custom-rate-hint-${index}`} className="text-xs text-slate-500" role="status">
                                     {activeQuote?.standardFirstNightRates[index] !== undefined ? (
                                       <>
-                                        Standard first-night rate: {formatIDR(activeQuote.standardFirstNightRates[index])}.
+                                        First night: {formatIDR(activeQuote.standardFirstNightRates[index])}.
                                         {field.value?.trim() && Number.isFinite(Number(field.value)) ? (
                                           <> Difference: {formatIDR(Number(field.value) - activeQuote.standardFirstNightRates[index])} / night compared with the first night. The custom rate applies to all nights.</>
                                         ) : " Standard rates may vary by night."}
                                       </>
-                                    ) : isQuotePending ? "Calculating standard rate…" : "Select a room type and dates to see the standard rate."}
+                                    ) : isQuotePending ? "Calculating standard rate…" : "Select room type and dates for rates."}
                                   </p>
                                   {discountPct >= 30 && (
                                     <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800" role="alert">
@@ -1670,8 +1851,8 @@ export function ReservationForm({
                               control={form.control}
                               name={`rooms.${index}.customRateReason`}
                               render={({ field }) => (
-                                <FormItem className="md:col-span-2 desktop:min-[1400px]:col-span-6">
-                                  <FormLabel>Custom rate reason (optional)</FormLabel>
+                                <FormItem className="xl:col-span-3">
+                                  <FormLabel>Rate reason (optional)</FormLabel>
                                   <FormControl>
                                     <Input
                                       {...field}
@@ -1687,7 +1868,7 @@ export function ReservationForm({
                             />
                           </>
                         ) : null}
-                        <div className="md:col-span-2 desktop:min-[1400px]:col-span-2">
+                        <div className={cn("md:col-span-2", isCreateMode ? "hidden" : "desktop:min-[1400px]:col-span-2")}>
                           <p className="text-sm font-medium text-slate-700">{isCreateMode ? "First-night rate" : "Room rate"}</p>
                           <div
                             role="status"
@@ -1702,9 +1883,9 @@ export function ReservationForm({
                 })}
 
                 {isCreateMode ? (
-                  <div className="space-y-4 pt-1">
-                    <div className="grid items-end gap-3 sm:grid-cols-2">
-                      <div className="space-y-2">
+                  <div>
+                    <div className="grid items-end gap-2 border-t border-slate-200 pt-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_96px_auto_auto_auto]">
+                      <div className="space-y-1">
                         <label htmlFor="batch-room-type" className="text-sm font-medium text-slate-700">Batch Room Type</label>
                         <select id="batch-room-type" className={selectClassName} value={batchRoomTypeId} onChange={(event) => setBatchRoomTypeId(event.target.value)} disabled={isSubmitting || isCreated}>
                           <option value="">Select room type</option>
@@ -1714,17 +1895,11 @@ export function ReservationForm({
                           })}
                         </select>
                       </div>
-                      <div className="space-y-2">
-                        <label htmlFor="batch-room-quantity" className="text-sm font-medium text-slate-700">Rooms to Add (2–10)</label>
+                      <div className="space-y-1">
+                        <label htmlFor="batch-room-quantity" className="text-sm font-medium text-slate-700">Qty (2–10)</label>
                         <Input id="batch-room-quantity" className={fieldClassName} type="number" min={2} max={10} step={1} value={batchQuantity} onChange={(event) => setBatchQuantity(event.target.value)} disabled={isSubmitting || isCreated} aria-describedby="batch-room-help" />
                       </div>
-                    </div>
-                    <p id="batch-room-help" className="text-xs text-slate-500" role="status">
-                      Add 2–10 rooms of one type. Existing rows are kept; maximum 20 rooms total ({watchedRoomRows.length}/20 selected).
-                      {batchRoomTypeId && batchRemaining !== null ? ` ${batchRemaining} rooms of this type remain after your current selections.` : " Select stay dates to check availability."}
-                      {batchRoomTypeId && !batchAllowed ? " Choose a quantity within availability and the total room limit." : ""}
-                    </p>
-                    <div className="flex flex-wrap gap-3">
+
                       <Button type="button" variant="outline" disabled={!batchAllowed} onClick={() => {
                         if (!batchAllowed) return;
                         roomsFieldArray.append(Array.from({ length: batchCount }, () => ({
@@ -1751,247 +1926,54 @@ export function ReservationForm({
                       }
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Add Single Room
+                      Add Single
                     </Button>
-                    <Button type="button" variant="ghost" disabled={isSubmitting || isCreated || nights <= 0} onClick={() => setAvailabilityRefresh((value) => value + 1)}>Refresh Availability</Button>
+                    <Button type="button" variant="ghost" disabled={isSubmitting || isCreated || nights <= 0} onClick={() => setAvailabilityRefresh((value) => value + 1)} aria-label="Refresh Availability">Refresh</Button>
                     </div>
-                    <p className="text-xs text-slate-500">Availability includes unassigned reservations and your other room rows. The server rechecks availability when saving.</p>
+                    <p id="batch-room-help" className="mt-1 text-xs text-slate-500" role="status">
+                      {watchedRoomRows.length}/20 rooms selected. Existing rooms are kept.
+                      {batchRoomTypeId && batchRemaining !== null ? ` ${batchRemaining} more available for this type.` : " Select stay dates to check availability."}
+                      {batchRoomTypeId && !batchAllowed ? " Choose a quantity within availability and the total room limit." : ""}
+                    </p>
                     {currentAvailability?.error && !availableRooms ? <p role="alert" className="text-sm text-red-600">Availability unavailable: {currentAvailability.error} Retry with Refresh Availability.</p> : null}
                   </div>
                 ) : null}
               </div>
-                </section>
+            </section>
 
-              {isCreateMode ? (
-                <section className={cardClassName} aria-labelledby="advance-deposit-title" aria-describedby="advance-deposit-help">
-                  <div className={cardHeaderClassName}>
-                    <div>
-                      <h2 id="advance-deposit-title" className={sectionTitleClassName}>Advance Deposit</h2>
-                      <p id="advance-deposit-help" className="mt-1 text-xs text-slate-500">
-                        Leave the amount blank to use each room’s suggested first-night rate. A custom amount applies per room: group deposit total = custom amount × number of room rows. Each deposit must not exceed that room’s full-stay package total; the server validates this when saving.
-                      </p>
-                    </div>
-                    <span className="num text-sm font-bold text-slate-900" aria-live="polite">
-                      {summaryAmountDisplay(resolvedDeposits.length === watchedRoomRows.length ? totalDeposit : null)}
-                    </span>
-                  </div>
-                  <div className={`${cardContentClassName} space-y-4`}>
-                    <FormField
-                      control={form.control}
-                      name="advanceDepositAmount"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Deposit Amount (Rp per room)</FormLabel>
-                          <FormControl>
-                            <Input {...field} type="number" min={0} step="any" value={field.value ?? ""}
-                              onChange={(event) => field.onChange(event.target.value === "" ? undefined : Number(event.target.value))}
-                              placeholder="Suggested first-night rate" className={fieldClassName}
-                              disabled={isSubmitting || isCreated} aria-describedby="deposit-amount-help" />
-                          </FormControl>
-                          <p id="deposit-amount-help" className="text-xs text-slate-500">
-                            {advanceDepositAmount === undefined
-                              ? "Using the suggested first-night rate for each room. Clear a custom amount to restore this suggestion."
-                              : `${formatIDR(advanceDepositAmount)} per room × ${watchedRoomRows.length} rooms = ${formatIDR(totalDeposit)} planned deposit.`}
-                            {" "}This is a planned deposit, not a recorded payment. For mixed room types, a custom amount must fit every room’s package total.
-                          </p>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="collectDepositNow"
-                      render={({ field }) => (
-                        <FormItem>
-                          <div className="flex min-h-11 items-center gap-3">
-                            <FormControl>
-                              <input
-                                type="checkbox"
-                                name={field.name}
-                                ref={field.ref}
-                                checked={field.value ?? false}
-                                onBlur={field.onBlur}
-                                onChange={(event) => field.onChange(event.target.checked)}
-
-                                className="size-4 accent-emerald-600"
-                                disabled={isSubmitting || isCreated}
-                              />
-                            </FormControl>
-                            <FormLabel>Collect advance deposit now</FormLabel>
-                          </div>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    {collectDepositNow ? (
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <FormField
-                          control={form.control}
-                          name="depositMethod"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Payment Method <RequiredMark /></FormLabel>
-                              <FormControl>
-                                <select
-                                  {...field}
-                                  value={field.value ?? ""}
-                                  onChange={(event) => field.onChange(event.target.value || undefined)}
-                                  className={selectClassName}
-                                  aria-required="true"
-                                  disabled={isSubmitting || isCreated}
-                                >
-                                  <option value="">Select a payment method</option>
-                                  <option value="CASH">Cash</option>
-                                  <option value="TRANSFER">Bank Transfer</option>
-                                  <option value="CARD">Payment Card</option>
-                                </select>
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name="depositReference"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Payment Reference {depositMethod === "TRANSFER" ? <RequiredMark /> : "(optional)"}</FormLabel>
-                              <FormControl>
-                                <Input
-                                  {...field}
-                                  value={field.value ?? ""}
-                                  className={fieldClassName}
-                                  maxLength={100}
-                                  aria-required={depositMethod === "TRANSFER"}
-                                  disabled={isSubmitting || isCreated}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                </section>
-              ) : null}
-
-              {isCreateMode ? (
-                  <section className={cardClassName} aria-labelledby="meal-inclusion-title">
-                    <div className={cardHeaderClassName}>
-                      <div>
-                        <h2 id="meal-inclusion-title" className={sectionTitleClassName}>
-                          Arrangement
-                        </h2>
-                        <p className="mt-1 text-xs font-medium text-slate-500">
-                          One arrangement applies to all rooms in this reservation. The arrangement allocation is included in the room package rate.
-                        </p>
-                      </div>
-                    </div>
-                    <div className={cardContentClassName}>
-                      <FormField
-                        control={form.control}
-                        name="arrangementType"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>
-                              Arrangement (Room Package) <RequiredMark />
-                            </FormLabel>
-                            <FormControl>
-                              <div className="grid gap-3 sm:grid-cols-2">
-                                {arrangementTypeOptions.map((option, index) => {
-                                  const selected = field.value === option.value;
-
-                                  return (
-                                    <label
-                                      key={option.value}
-                                      className={`cursor-pointer rounded-lg border p-4 transition-colors ${
-                                        selected
-                                          ? "border-emerald-500 bg-emerald-50"
-                                          : "border-slate-200 bg-white hover:border-slate-300"
-                                      }`}
-                                    >
-                                      <input
-                                        type="radio"
-                                        className="sr-only"
-                                        name={field.name}
-                                        value={option.value}
-                                        checked={selected}
-                                        onBlur={field.onBlur}
-                                        onChange={() => field.onChange(option.value)}
-                                        ref={index === 0 ? field.ref : undefined}
-                                      />
-                                      <span className="block text-sm font-semibold text-slate-900">
-                                        {option.label}
-                                      </span>
-                                      <span className="num mt-1 block text-sm text-slate-600">
-                                        Allocation {formatIDR(option.price)} per guest per night
-                                      </span>
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                    <div className={cardHeaderClassName}>
-                      <div>
-                        <h3 id="meal-preview-title" className={sectionTitleClassName}>
-                          Estimated Arrangement Allocation
-                        </h3>
-                        <p className="mt-1 text-xs text-slate-500">
-                          Guest count is the total number of adults and children in each room.
-                        </p>
-                      </div>
-                      <span className="num text-sm font-bold text-slate-900">
-                        {summaryAmountDisplay(inclusionTotal)}
-                      </span>
-                    </div>
-                    <div className={cardContentClassName}>
-                      {isQuotePending ? (
-                        <p role="status" className="text-sm text-slate-500">Calculating estimate…</p>
-                      ) : quoteError ? (
-                        <p className="text-sm font-medium text-red-600">{quoteError}</p>
-                      ) : inclusionRooms.length > 0 ? (
-                        <div className="divide-y divide-slate-200 rounded-lg border border-slate-200">
-                          {inclusionRooms.map((room, index) => (
-                            <div
-                              key={`${index}-${room.pax}-${room.nights}`}
-                              className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-                            >
-                              <div>
-                                <p className="text-sm font-semibold text-slate-900">
-                                  Room {index + 1}
-                                </p>
-                                <p className="num mt-0.5 text-xs text-slate-500">
-                                  {room.pax} pax × {formatIDR(room.unitPrice)} × {room.nights} nights
-                                </p>
-                              </div>
-                              <p className="num text-sm font-semibold text-slate-900">
-                                {formatIDR(room.total)}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-sm text-slate-500">
-                          Enter dates, room type, and guest count to see an estimate.
-                        </p>
-                      )}
-                    </div>
-                  </section>
-              ) : null}
+            {isCreateMode ? guestDetailsSection : null}
             </div>
 
+            {isCreateMode ? (
+              <aside className="min-w-0 rounded-lg border border-slate-200 bg-white shadow-sm" style={reservationAsideStyle}>
+                <div className="desktop:xl:sticky desktop:xl:top-(--reservation-aside-top-offset)">
+                  {advanceDepositPanel}
+                  {reservationSummary}
+                  {showFooter ? (
+                    <div className="border-t border-slate-200 p-2">
+                      {reservationActionHint ? <div className="mb-2 text-xs">{reservationActionHint}</div> : null}
+                      <div className="flex flex-col gap-2 [&>*]:w-full">{reservationActions}</div>
+                    </div>
+                  ) : null}
+                </div>
+              </aside>
+            ) : (
             <aside
-              className="contents desktop:lg:sticky desktop:lg:top-(--reservation-aside-top-offset) desktop:lg:flex desktop:lg:max-h-(--reservation-aside-max-height) desktop:lg:min-w-0 desktop:lg:self-start desktop:lg:flex-col desktop:lg:overflow-hidden desktop:lg:rounded-lg desktop:lg:border desktop:lg:border-slate-200 desktop:lg:bg-white desktop:lg:shadow-sm"
+              className={cn(
+                "contents desktop:lg:flex desktop:lg:min-w-0 desktop:lg:self-start desktop:lg:flex-col desktop:lg:rounded-lg desktop:lg:border desktop:lg:border-slate-200 desktop:lg:bg-white desktop:lg:shadow-sm",
+                isCreateMode
+                  ? "desktop:xl:sticky desktop:xl:top-(--reservation-aside-top-offset) desktop:xl:max-h-(--reservation-aside-max-height) desktop:xl:overflow-hidden"
+                  : "desktop:lg:sticky desktop:lg:top-(--reservation-aside-top-offset) desktop:lg:max-h-(--reservation-aside-max-height) desktop:lg:overflow-hidden",
+              )}
               style={reservationAsideStyle}
             >
               <div className="desktop:lg:hidden">{reservationSummary}</div>
-              <div className="hidden desktop:lg:block desktop:lg:min-h-0 desktop:lg:flex-1 desktop:lg:overflow-y-auto">
+              <div className={cn(
+                "hidden desktop:lg:block",
+                isCreateMode
+                  ? "desktop:xl:min-h-0 desktop:xl:flex-1 desktop:xl:overflow-y-auto"
+                  : "desktop:lg:min-h-0 desktop:lg:flex-1 desktop:lg:overflow-y-auto",
+              )}>
                 {reservationSummary}
               </div>
 
@@ -1999,12 +1981,13 @@ export function ReservationForm({
                 <PinnedActionFooter
                   hint={reservationActionHint}
                   actions={reservationActions}
-                  actionsClassName="desktop:lg:flex-col desktop:lg:gap-3 desktop:lg:px-5 desktop:lg:py-5 desktop:lg:[&>*]:w-full desktop:lg:[&>*]:flex-none"
-                  className="desktop:lg:shrink-0 desktop:lg:border-t desktop:lg:border-slate-200 desktop:lg:[&>div]:rounded-none desktop:lg:[&>div]:border-0 desktop:lg:[&>div]:shadow-none"
+                  actionsClassName={cn("desktop:lg:flex-col desktop:lg:gap-3 desktop:lg:py-4 desktop:lg:[&>*]:w-full desktop:lg:[&>*]:flex-none", isCreateMode ? "desktop:lg:px-3" : "desktop:lg:px-5")}
+                  className="static desktop:sticky desktop:lg:shrink-0 desktop:lg:border-t desktop:lg:border-slate-200 desktop:lg:[&>div]:rounded-none desktop:lg:[&>div]:border-0 desktop:lg:[&>div]:shadow-none"
                   desktopPanel
                 />
               ) : null}
             </aside>
+            )}
           </div>
       </form>
     </Form>

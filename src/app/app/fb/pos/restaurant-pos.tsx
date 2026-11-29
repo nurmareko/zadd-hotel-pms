@@ -151,65 +151,73 @@ export function RestaurantPos({ tables, orders, menuItems, settings, initialOrde
     }
   }
 
+  // NavShell has no desktop top bar. Lock only roomy fine-pointer viewports;
+  // smaller or shorter windows and touch devices keep natural page scrolling.
   return (
-    <main className="min-h-screen min-w-0 bg-slate-50 p-4 text-slate-900 md:p-5 xl:p-6">
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-4">
+    <main className="min-h-screen min-w-0 bg-slate-50 p-4 text-slate-900 md:p-5 xl:p-6 desktop:lg:[@media(min-height:600px)]:flex desktop:lg:[@media(min-height:600px)]:h-dvh desktop:lg:[@media(min-height:600px)]:min-h-0 desktop:lg:[@media(min-height:600px)]:flex-col desktop:lg:[@media(min-height:600px)]:overflow-hidden">
+      <header className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-4">
         <div><div className="flex items-center gap-2"><UtensilsCrossed aria-hidden="true" className="size-6 text-primary" /><h1 className="text-2xl font-bold">Restaurant POS</h1></div><p className="mt-1 text-sm text-slate-500">Tables, orders and payments on one screen.</p></div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" className="size-11" aria-label={fullscreen ? "Exit full screen" : "Full screen"} onClick={toggleFullscreen}>{fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}</Button>
           <Button type="button" variant="outline" className="size-11" aria-label="Refresh orders" disabled={disabled} onClick={() => startTransition(() => router.refresh())}><RefreshCw aria-hidden="true" className={isPending ? "animate-spin" : ""} /></Button>
           <Link href="/app/fb" className={buttonVariants({ variant: "outline", className: "min-h-11" })}>Back to Dashboard</Link>
-                    <Link href="/app/fb/kitchen" className={buttonVariants({ variant: "outline", className: "min-h-11" })}><ChefHat aria-hidden="true" />Kitchen Display</Link>
+          <Link href="/app/fb/kitchen" className={buttonVariants({ variant: "outline", className: "min-h-11" })}><ChefHat aria-hidden="true" />Kitchen Display</Link>
           <Button type="button" className="min-h-11" disabled={disabled} onClick={() => openNewOrder()}><Plus aria-hidden="true" />[F2] New Order</Button>
         </div>
       </header>
 
-      <div className="mb-4 flex flex-wrap gap-2" aria-label="Service type">
+      <div className="mb-4 flex shrink-0 flex-wrap gap-2" aria-label="Service type">
         {([ ["DINE_IN", "Dine-in"], ["ROOM_SERVICE", "Room Service"] ] as const).map(([value, label]) => <Button key={value} type="button" className="min-h-11" variant={serviceType === value ? "default" : "outline"} aria-pressed={serviceType === value} disabled={disabled} onClick={() => changeService(value)}>{label}</Button>)}
       </div>
-      <ActiveBillsStrip orders={orders.filter((order) => order.serviceType === serviceType)} activeOrderId={activeOrderId} disabled={disabled} onSelect={selectOrder} />
+      <div className="shrink-0 desktop:lg:[@media(min-height:600px)]:max-h-[25dvh] desktop:lg:[@media(min-height:600px)]:overflow-y-auto">
+        <ActiveBillsStrip orders={orders.filter((order) => order.serviceType === serviceType)} activeOrderId={activeOrderId} disabled={disabled} onSelect={selectOrder} />
+      </div>
 
-      <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.85fr)] xl:grid-cols-[14rem_minmax(0,1fr)_22rem]">
-        <div className="min-w-0 lg:col-span-2 xl:col-span-1"><RunningTablesSidebar tables={tables} orders={orders} activeOrderId={activeOrderId} serviceType={serviceType} disabled={disabled} onSelectOrder={selectOrder} onSelectTable={openNewOrder} onServiceTypeChange={changeService} /></div>
-        <section className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="pos-menu-heading">
-          <div className="mb-4 flex items-center justify-between gap-2"><h2 id="pos-menu-heading" className="text-lg font-semibold">Menu</h2><span className="text-xs text-slate-500">{visibleItems.length} menu</span></div>
-          <div className="relative"><Search aria-hidden="true" className="absolute left-3 top-3.5 size-4 text-slate-400" /><Input type="search" aria-label="Search menu" placeholder="Search menu..." className="h-11 pl-10" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-          <div className="my-4 flex flex-wrap gap-2" aria-label="Menu categories">{POS_CATEGORIES.map((item) => <Button key={item.value} type="button" className="min-h-11 rounded-full" variant={category === item.value ? "default" : "outline"} aria-pressed={category === item.value} onClick={() => setCategory(item.value)}>{item.label}</Button>)}</div>
-          {!activeOrder && <p className="mb-4 rounded-md bg-slate-50 p-3 text-sm text-slate-600">Select a table or create an order before adding menu items.</p>}
-          {visibleItems.length === 0 ? <p role="status" className="py-12 text-center text-sm text-slate-500">No matching menu items. Try another search term or category.</p> : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {visibleItems.map((item) => <article key={item.id} className="flex min-h-36 flex-col justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50/50 p-4"><h3 className="break-words font-semibold">{item.name}</h3><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium tabular-nums">{formatIDR(item.price)}</span><Button type="button" className="size-11" aria-label={`Add ${item.name} to order`} disabled={!canEdit} onClick={() => { if (activeOrder) mutate(() => addItemToOrder({ orderId: activeOrder.id, menuItemId: item.id, quantity: 1 })); }}><Plus aria-hidden="true" /></Button></div></article>)}
-          </div>}
+      <div className="mt-4 grid min-h-0 min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.85fr)] xl:grid-cols-[14rem_minmax(0,1fr)_22rem] desktop:lg:[@media(min-height:600px)]:flex-1 desktop:lg:[@media(min-height:600px)]:grid-rows-[minmax(0,1fr)_minmax(0,3fr)] desktop:xl:[@media(min-height:600px)]:grid-rows-[minmax(0,1fr)]">
+        <div className="min-h-0 min-w-0 lg:col-span-2 xl:col-span-1 desktop:lg:[@media(min-height:600px)]:overflow-y-auto"><RunningTablesSidebar tables={tables} orders={orders} activeOrderId={activeOrderId} serviceType={serviceType} disabled={disabled} onSelectOrder={selectOrder} onSelectTable={openNewOrder} onServiceTypeChange={changeService} /></div>
+        <section className="min-h-0 min-w-0 rounded-lg border border-slate-200 bg-white shadow-sm desktop:lg:[@media(min-height:600px)]:flex desktop:lg:[@media(min-height:600px)]:flex-col desktop:lg:[@media(min-height:600px)]:overflow-hidden" aria-labelledby="pos-menu-heading">
+          <div className="min-h-0 p-4 desktop:lg:[@media(min-height:600px)]:flex-1 desktop:lg:[@media(min-height:600px)]:overflow-y-auto">
+            <div className="mb-4 flex items-center justify-between gap-2"><h2 id="pos-menu-heading" className="text-lg font-semibold">Menu</h2><span className="text-xs text-slate-500">{visibleItems.length} menu items</span></div>
+            <div className="relative"><Search aria-hidden="true" className="absolute left-3 top-3.5 size-4 text-slate-400" /><Input type="search" aria-label="Search menu" placeholder="Search menu..." className="h-11 pl-10" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+            <div className="my-4 flex flex-wrap gap-2" aria-label="Menu categories">{POS_CATEGORIES.map((item) => <Button key={item.value} type="button" className="min-h-11 rounded-full" variant={category === item.value ? "default" : "outline"} aria-pressed={category === item.value} onClick={() => setCategory(item.value)}>{item.label}</Button>)}</div>
+            {!activeOrder && <p className="mb-4 rounded-md bg-slate-50 p-3 text-sm text-slate-600">Select a table or create an order before adding menu items.</p>}
+            {visibleItems.length === 0 ? <p role="status" className="py-12 text-center text-sm text-slate-500">No matching menu items. Try another search term or category.</p> : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {visibleItems.map((item) => <article key={item.id} className="flex min-h-36 flex-col justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50/50 p-4"><h3 className="break-words font-semibold">{item.name}</h3><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium tabular-nums">{formatIDR(item.price)}</span><Button type="button" className="size-11" aria-label={`Add ${item.name} to order`} disabled={!canEdit} onClick={() => { if (activeOrder) mutate(() => addItemToOrder({ orderId: activeOrder.id, menuItemId: item.id, quantity: 1 })); }}><Plus aria-hidden="true" /></Button></div></article>)}
+            </div>}
+          </div>
         </section>
 
-        <section className="min-w-0 self-start overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm" aria-labelledby="pos-cart-heading" aria-busy={isPending}>
-          <div className="border-b p-4"><div className="flex items-center justify-between gap-2"><h2 id="pos-cart-heading" className="text-lg font-semibold">{activeOrder?.destination ?? "No orders yet"}</h2>{activeOrder && <span className="flex items-center gap-1 text-sm"><Users aria-hidden="true" className="size-4" />{activeOrder.guestCount} guests</span>}</div>{activeOrder && <p className="mt-1 text-xs text-slate-500">KOT {activeOrder.orderNo} · {activeOrder.waiterName}</p>}</div>
-          {!activeOrder ? <div className="p-8 text-center text-sm text-slate-500"><ShoppingBag aria-hidden="true" className="mx-auto mb-3 size-8" />Select an order from a table or the active bills list.</div> : <>
-            {activeOrder.status === "BILLED" && <div className="border-b bg-amber-50 p-4 text-sm text-amber-900"><p>Bill confirmed. Items are locked until the order is reopened.</p><Button type="button" className="mt-2 min-h-11" variant="outline" disabled={disabled} onClick={() => mutate(() => reopenOrder({ orderId: activeOrder.id }))}>Reopen Order</Button></div>}
-            <ul>{activeOrder.items.map((item) => <PosCartItem key={`${item.id}:${item.notes}`} item={item} disabled={!canEdit} mutate={mutate} />)}</ul>
-            {!hasItems && <p className="p-6 text-center text-sm text-slate-500">The order is empty. Add a menu item to get started.</p>}
-            <dl className="space-y-2 border-t bg-slate-50/50 p-4 text-sm tabular-nums">{([
-              ["Subtotal", activeOrder.totals.subtotal],
-              [`Service Charge (${settings.serviceChargePercent}%)`, activeOrder.totals.serviceCharge],
-              [`PB1 Tax (${settings.taxPercent}%)`, activeOrder.totals.tax],
-              ["Total", activeOrder.totals.total],
-            ]).map(([label, amount]) => <div key={label} className="flex justify-between gap-3 last:border-t last:pt-3 last:text-lg last:font-bold"><dt>{label}</dt><dd>{formatIDR(amount)}</dd></div>)}</dl>
-          </>}
-          <div className="space-y-2 border-t p-4">
-            <div className="grid grid-cols-2 gap-2">
-              <Button type="button" variant="outline" className="min-h-12 whitespace-normal" disabled={disabled || !hasItems} onClick={() => { if (activeOrder) window.open(`/api/fb-orders/${activeOrder.id}/bill`, "_blank", "noopener,noreferrer"); }}><Printer aria-hidden="true" />Print Bill</Button>
-              <Button type="button" variant="outline" className="min-h-12 whitespace-normal" disabled={disabled || !hasItems} onClick={() => openPayment(true)}><Split aria-hidden="true" />Split Bill</Button>
-              <Button type="button" variant="outline" className="min-h-12 whitespace-normal" disabled={disabled || !activeOrder} onClick={() => { setActiveOrderId(null); toast.success("The order remains saved and can be reopened from the bills list."); }}>Hold Bill</Button>
-              <Button type="button" variant="outline" className="min-h-12 whitespace-normal text-destructive" disabled={!canEdit} onClick={() => { setVoidReason(""); setVoidOpen(true); }}><Trash2 aria-hidden="true" />Cancel / Void</Button>
+        <section className="min-h-0 min-w-0 self-start overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm desktop:lg:[@media(min-height:600px)]:flex desktop:lg:[@media(min-height:600px)]:flex-col desktop:lg:[@media(min-height:600px)]:self-stretch" aria-labelledby="pos-cart-heading" aria-busy={isPending}>
+          <div className="min-h-0 desktop:lg:[@media(min-height:600px)]:flex-1 desktop:lg:[@media(min-height:600px)]:overflow-y-auto">
+            <div className="border-b p-4"><div className="flex items-center justify-between gap-2"><h2 id="pos-cart-heading" className="text-lg font-semibold">{activeOrder?.destination ?? "No orders yet"}</h2>{activeOrder && <span className="flex items-center gap-1 text-sm"><Users aria-hidden="true" className="size-4" />{activeOrder.guestCount} guests</span>}</div>{activeOrder && <p className="mt-1 text-xs text-slate-500">KOT {activeOrder.orderNo} · {activeOrder.waiterName}</p>}</div>
+            {!activeOrder ? <div className="p-8 text-center text-sm text-slate-500"><ShoppingBag aria-hidden="true" className="mx-auto mb-3 size-8" />Select an order from a table or the active bills list.</div> : <>
+              {activeOrder.status === "BILLED" && <div className="border-b bg-amber-50 p-4 text-sm text-amber-900"><p>Bill confirmed. Items are locked until the order is reopened.</p><Button type="button" className="mt-2 min-h-11" variant="outline" disabled={disabled} onClick={() => mutate(() => reopenOrder({ orderId: activeOrder.id }))}>Reopen Order</Button></div>}
+              <ul>{activeOrder.items.map((item) => <PosCartItem key={`${item.id}:${item.notes}`} item={item} disabled={!canEdit} mutate={mutate} />)}</ul>
+              {!hasItems && <p className="p-6 text-center text-sm text-slate-500">The order is empty. Add a menu item to get started.</p>}
+              <dl className="space-y-2 border-t bg-slate-50/50 p-4 text-sm tabular-nums">{([
+                ["Subtotal", activeOrder.totals.subtotal],
+                [`Service Charge (${settings.serviceChargePercent}%)`, activeOrder.totals.serviceCharge],
+                [`PB1 Tax (${settings.taxPercent}%)`, activeOrder.totals.tax],
+                ["Total", activeOrder.totals.total],
+              ]).map(([label, amount]) => <div key={label} className="flex justify-between gap-3 last:border-t last:pt-3 last:text-lg last:font-bold"><dt>{label}</dt><dd>{formatIDR(amount)}</dd></div>)}</dl>
+            </>}
+            <div className="space-y-2 border-t p-4">
+              <div className="grid grid-cols-2 gap-2">
+                <Button type="button" variant="outline" className="min-h-12 whitespace-normal" disabled={disabled || !hasItems} onClick={() => { if (activeOrder) window.open(`/api/fb-orders/${activeOrder.id}/bill`, "_blank", "noopener,noreferrer"); }}><Printer aria-hidden="true" />Print Bill</Button>
+                <Button type="button" variant="outline" className="min-h-12 whitespace-normal" disabled={disabled || !hasItems} onClick={() => openPayment(true)}><Split aria-hidden="true" />Split Bill</Button>
+                <Button type="button" variant="outline" className="min-h-12 whitespace-normal" disabled={disabled || !activeOrder} onClick={() => { setActiveOrderId(null); toast.success("The order remains saved and can be reopened from the bills list."); }}>Hold Bill</Button>
+                <Button type="button" variant="outline" className="min-h-12 whitespace-normal text-destructive" disabled={!canEdit} onClick={() => { setVoidReason(""); setVoidOpen(true); }}><Trash2 aria-hidden="true" />Cancel / Void</Button>
+              </div>
+              <Button type="button" variant="outline" className="min-h-12 w-full whitespace-normal" disabled={disabled || !hasItems} onClick={sendToKitchen}><ChefHat aria-hidden="true" />[F6] Send to Kitchen</Button>
+              <Button type="button" className="min-h-14 w-full whitespace-normal text-base" disabled={disabled || !hasItems} onClick={() => openPayment()}>[F4] Pay / Complete</Button>
+              <p className="pt-1 text-center text-xs leading-5 text-slate-500">Items are saved automatically. Save notes before continuing. Saved orders are immediately visible in the kitchen.</p>
             </div>
-            <Button type="button" variant="outline" className="min-h-12 w-full whitespace-normal" disabled={disabled || !hasItems} onClick={sendToKitchen}><ChefHat aria-hidden="true" />[F6] Send to Kitchen</Button>
-            <Button type="button" className="min-h-14 w-full whitespace-normal text-base" disabled={disabled || !hasItems} onClick={() => openPayment()}>[F4] Pay / Complete</Button>
-            <p className="pt-1 text-center text-xs leading-5 text-slate-500">Items are saved automatically. Save notes before continuing. Saved orders are immediately visible in the kitchen.</p>
           </div>
         </section>
       </div>
 
       {newOrder && <PosNewOrderDialog serviceType={serviceType} tables={tables} table={newOrder.table} onClose={() => setNewOrder(null)} />}
-      {paymentRequest && <Dialog open onOpenChange={(open) => { if (!open) setPaymentRequest(null); }}><DialogContent><DialogHeader><DialogTitle>Loading bill</DialogTitle><DialogDescription>Waiting for the latest bill data before payment.</DialogDescription></DialogHeader><Button type="button" onClick={() => startTransition(() => router.refresh())} disabled={isPending}>Refresh</Button><Button type="button" variant="outline" onClick={() => setPaymentRequest(null)}>Cancel</Button></DialogContent></Dialog>}
+      {paymentRequest && <Dialog open onOpenChange={(open) => { if (!open) setPaymentRequest(null); }}><DialogContent><DialogHeader><DialogTitle>Loading bill</DialogTitle><DialogDescription>Waiting for the latest bill data before payment.</DialogDescription></DialogHeader><Button type="button" className="min-h-11" onClick={() => startTransition(() => router.refresh())} disabled={isPending}>Refresh</Button><Button type="button" className="min-h-11" variant="outline" onClick={() => setPaymentRequest(null)}>Cancel</Button></DialogContent></Dialog>}
       {payment && <PosPaymentDialog order={payment.order} settings={settings} split={payment.split} onClose={() => { setPayment(null); startTransition(() => router.refresh()); }} onSettled={() => startTransition(() => router.refresh())} />}
       <Dialog open={voidOpen} onOpenChange={(open) => { if (!busy.current) setVoidOpen(open); }}>
         <DialogContent showCloseButton={false}><DialogHeader><DialogTitle>Void this order?</DialogTitle><DialogDescription>Order {activeOrder?.orderNo} will be voided. This action cannot be undone.</DialogDescription></DialogHeader>

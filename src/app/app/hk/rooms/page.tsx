@@ -407,8 +407,29 @@ export default async function HkRoomsPage({
           />
         </TabsContent>
       </Tabs>
-      <AmenitiesInventoryCard {...amenitiesStock} />
-      <HkSopAccordion />
+      <div className="mt-4 space-y-3 md:mt-6">
+        <details className="rounded-lg border border-border bg-card">
+          <summary className="min-h-11 cursor-pointer rounded-lg px-4 py-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            Amenities Inventory
+            {amenitiesStock.lowStockCount > 0 && (
+              <span className="ml-2 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                {amenitiesStock.lowStockCount} low-stock {amenitiesStock.lowStockCount === 1 ? "item" : "items"}
+              </span>
+            )}
+          </summary>
+          <div className="border-t border-border [&>div]:mt-0 [&>div]:border-0 [&>div]:shadow-none">
+            <AmenitiesInventoryCard {...amenitiesStock} />
+          </div>
+        </details>
+        <details className="rounded-lg border border-border bg-card">
+          <summary className="min-h-11 cursor-pointer rounded-lg px-4 py-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            Housekeeping SOP Guide
+          </summary>
+          <div className="border-t border-border [&>section]:mt-0 [&>section]:border-0 [&>section]:shadow-none">
+            <HkSopAccordion />
+          </div>
+        </details>
+      </div>
     </main>
   );
 }

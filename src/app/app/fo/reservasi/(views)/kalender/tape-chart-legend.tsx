@@ -30,7 +30,7 @@ export const reservationBarColors = {
   },
 } as const;
 
-export const tentativeBarStyle = { border: "2px dashed currentColor" } as const;
+export const tentativeBarStyle = { border: "1.5px solid #f59e0b" } as const;
 
 export const roomBlockBarColors = {
   label: "Room blocked",

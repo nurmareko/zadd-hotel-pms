@@ -85,7 +85,7 @@ export function PreRunSummary({ plan }: PreRunSummaryProps) {
           {"PRE-AUDIT SUMMARY"}
         </div>
         <div className="grid gap-3 p-3.5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div>
+          <div className="min-w-0">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <ArrangementBadge
                 arrangement={ArrangementType.RO}
@@ -105,7 +105,7 @@ export function PreRunSummary({ plan }: PreRunSummaryProps) {
               />
             </div>
 
-            <div className="mt-3 overflow-auto border border-border">
+            <div className="mt-3 max-h-[340px] overflow-x-auto overflow-y-auto rounded-lg border border-border" role="region" aria-label="In-house reservations" tabIndex={0}>
               <table className="w-full min-w-[760px] border-collapse text-sm">
                 <thead>
                   <tr>
@@ -143,7 +143,7 @@ export function PreRunSummary({ plan }: PreRunSummaryProps) {
                   ) : (
                     plan.reservations.map((reservation) => (
                       <tr
-                        className="border-b border-border/60 odd:bg-white even:bg-slate-50 hover:bg-accent/50"
+                        className="border-b border-border/60 last:border-b-0 odd:bg-white even:bg-slate-50 hover:bg-accent/50"
                         key={reservation.id}
                       >
                         <td className="num px-4 py-3 font-semibold text-foreground">

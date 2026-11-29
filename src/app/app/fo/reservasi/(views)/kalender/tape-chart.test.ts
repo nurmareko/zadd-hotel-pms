@@ -80,8 +80,10 @@ describe("tape chart deposit presentation", () => {
     expect(link).toContain(`aria-label="Test Guest, ${label}, 2026-09-15 to 2026-09-17"`);
     expect(link).toContain(`title="Test Guest, ${label}, 2026-09-15 to 2026-09-17"`);
     expect(link).toContain(`background-color:${color}`);
-    if (depositStatus === "PENDING") expect(link).toContain("border:2px dashed currentColor");
-    else expect(link).not.toContain("dashed");
+    if (depositStatus === "PENDING") {
+      expect(link).toContain("border:1.5px solid #f59e0b");
+      expect(link).toContain("color:#92400e");
+    } else expect(link).not.toContain("border:1.5px solid #f59e0b");
   });
 
   it.each(["CHECKED_IN", "CHECKED_OUT"] as const)("keeps %s independent of deposit status", (status) => {
@@ -93,7 +95,7 @@ describe("tape chart deposit presentation", () => {
           checkInDate: "2026-09-15", checkOutDate: "2026-09-17", status, depositStatus,
         }],
       }]);
-      expect(html).not.toMatch(/Guaranteed|Tentative|dashed/);
+      expect(html).not.toMatch(/Guaranteed|Tentative|border:1\.5px solid #f59e0b/);
       expect(html).toContain(status === "CHECKED_IN" ? "Checked In" : "Checked Out");
     }
   });
@@ -109,8 +111,8 @@ describe("tape chart deposit presentation", () => {
     expect(link).toContain(`aria-label="${label}"`);
     expect(link).toContain(`title="${label}"`);
     expect(link).toContain("background-color:#2563eb");
-    if (depositStatus === "PENDING") expect(link).toContain("border:2px dashed currentColor");
-    else expect(link).not.toContain("dashed");
+    if (depositStatus === "PENDING") expect(link).toContain("border:1.5px solid #f59e0b");
+    else expect(link).not.toContain("border:1.5px solid #f59e0b");
   });
 
   it("shows matching guaranteed and tentative legend swatches", () => {
@@ -123,7 +125,7 @@ describe("tape chart deposit presentation", () => {
     expect(html).toContain("outOfOrderCell");
     expect(html).toContain("text-red-700");
     expect(html).toContain("OOO");
-    expect(html).toContain("border:2px dashed currentColor");
+    expect(html).toContain("border:1.5px solid #f59e0b");
   });
 });
 

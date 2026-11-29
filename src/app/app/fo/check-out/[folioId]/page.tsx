@@ -97,7 +97,7 @@ function StepCard({
 }) {
   return (
     <section className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 p-4 text-slate-700 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3 text-slate-700 sm:px-5">
         <h2 className="text-sm font-semibold">{title}</h2>
         {meta ? <span className="text-xs font-medium text-slate-500">{meta}</span> : null}
       </div>
@@ -131,7 +131,7 @@ function SummaryRow({
 
 function MetricBox({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border-slate-200 p-4 first:border-b sm:p-5 sm:first:border-r sm:first:border-b-0">
+    <div className="border-slate-200 p-3 first:border-b sm:p-4 sm:first:border-r sm:first:border-b-0">
       <div className="text-xs font-medium text-slate-500">
         {label}
       </div>
@@ -397,7 +397,7 @@ export default async function CheckOutPage({ params }: CheckOutPageProps) {
   const reservationTagihanUrl = `/app/fo/reservasi/${folio.reservation.id}?tab=tagihan`;
 
   return (
-    <main className="min-h-screen bg-slate-50 p-4 text-slate-900 sm:p-5 lg:p-6">
+    <main className="min-h-screen bg-slate-50 p-4 text-slate-900 sm:p-5 lg:p-6 [&_button]:min-h-11 [&_a]:min-h-11 [&_input:not([type=checkbox]):not([type=hidden])]:min-h-11">
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight">Check-out</h1>
@@ -415,10 +415,10 @@ export default async function CheckOutPage({ params }: CheckOutPageProps) {
         </Link>
       </header>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-3 desktop:lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
           <StepCard title="1. Verify Zero Balance Due">
-            <div className="p-5 text-sm">
+            <div className="p-4 text-sm sm:p-5">
               <div className="grid overflow-hidden border border-slate-200 rounded-lg sm:grid-cols-2">
                 <MetricBox
                   label="Total Charges"
@@ -446,7 +446,7 @@ export default async function CheckOutPage({ params }: CheckOutPageProps) {
             </StepCard>
           ) : (
             <StepCard title="2. Final Payment">
-              <div className="p-5 text-sm text-slate-500">
+              <div className="p-4 text-sm text-slate-500">
                 {balanceState === "credit"
                   ? `No final payment is required. Refund the credit of ${absoluteBalanceLabel(
                       totals.balance,
@@ -456,9 +456,12 @@ export default async function CheckOutPage({ params }: CheckOutPageProps) {
             </StepCard>
           )}
 
+        </div>
+
+        <div className="min-w-0 space-y-3 desktop:lg:sticky desktop:lg:top-5 [&_label]:min-h-11">
           <StepCard title="3. Complete Check-out">
             {isClosed ? (
-              <div className="space-y-4 p-5">
+              <div className="space-y-3 p-4 sm:p-5">
                 <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <div>
@@ -470,18 +473,18 @@ export default async function CheckOutPage({ params }: CheckOutPageProps) {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                   <a
                                       href={`/api/folios/${folio.id}/bill`}
                                       download
-                                      className={buttonVariants({ variant: "default" })}
+                                      className={buttonVariants({ variant: "default", className: "h-auto min-h-11 min-w-0 max-w-full whitespace-normal break-words py-2 text-center desktop:h-auto" })}
                                     >
                     <Download className="h-4 w-4" aria-hidden="true" />
                     Download Bill
                   </a>
                   <Link
                                       href="/app/fo/reservasi/kalender"
-                                      className={buttonVariants({ variant: "outline" })}
+                                      className={buttonVariants({ variant: "outline", className: "h-auto min-h-11 min-w-0 max-w-full whitespace-normal break-words py-2 text-center desktop:h-auto" })}
                                     >
                     <Undo2 className="h-4 w-4" aria-hidden="true" />
                     Back to Reservation Calendar
@@ -495,14 +498,15 @@ export default async function CheckOutPage({ params }: CheckOutPageProps) {
                 balance={totals.balance}
               />
             ) : (
-              <div className="p-5 text-sm text-red-600">
+              <div className="p-4 text-sm text-red-600">
                 This folio is not ready for check-out.
               </div>
             )}
           </StepCard>
+          <div id="checkout-pinned-action-footer" className="[&>div]:static" />
         </div>
 
-        <aside className="min-w-0">
+        <aside className="min-w-0 desktop:lg:col-span-2">
           <PreviewBill
             folio={folio}
             settings={settings}
@@ -512,7 +516,6 @@ export default async function CheckOutPage({ params }: CheckOutPageProps) {
         </aside>
       </div>
 
-      <div id="checkout-pinned-action-footer" className="contents" />
     </main>
   );
 }
