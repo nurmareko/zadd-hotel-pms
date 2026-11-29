@@ -151,7 +151,8 @@ export function RestaurantPos({ tables, orders, menuItems, settings, initialOrde
     }
   }
 
-  // NavShell has no desktop top bar. Lock only roomy fine-pointer viewports;
+  // NavShell has no desktop top bar, so do not subtract a 64px header.
+  // Lock only roomy fine-pointer viewports;
   // smaller or shorter windows and touch devices keep natural page scrolling.
   return (
     <main className="min-h-screen min-w-0 bg-slate-50 p-4 text-slate-900 md:p-5 xl:p-6 desktop:lg:[@media(min-height:600px)]:flex desktop:lg:[@media(min-height:600px)]:h-dvh desktop:lg:[@media(min-height:600px)]:min-h-0 desktop:lg:[@media(min-height:600px)]:flex-col desktop:lg:[@media(min-height:600px)]:overflow-hidden">
@@ -176,7 +177,7 @@ export function RestaurantPos({ tables, orders, menuItems, settings, initialOrde
       <div className="mt-4 grid min-h-0 min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.85fr)] xl:grid-cols-[14rem_minmax(0,1fr)_22rem] desktop:lg:[@media(min-height:600px)]:flex-1 desktop:lg:[@media(min-height:600px)]:grid-rows-[minmax(0,1fr)_minmax(0,3fr)] desktop:xl:[@media(min-height:600px)]:grid-rows-[minmax(0,1fr)]">
         <div className="min-h-0 min-w-0 lg:col-span-2 xl:col-span-1 desktop:lg:[@media(min-height:600px)]:overflow-y-auto"><RunningTablesSidebar tables={tables} orders={orders} activeOrderId={activeOrderId} serviceType={serviceType} disabled={disabled} onSelectOrder={selectOrder} onSelectTable={openNewOrder} onServiceTypeChange={changeService} /></div>
         <section className="min-h-0 min-w-0 rounded-lg border border-slate-200 bg-white shadow-sm desktop:lg:[@media(min-height:600px)]:flex desktop:lg:[@media(min-height:600px)]:flex-col desktop:lg:[@media(min-height:600px)]:overflow-hidden" aria-labelledby="pos-menu-heading">
-          <div className="min-h-0 p-4 desktop:lg:[@media(min-height:600px)]:flex-1 desktop:lg:[@media(min-height:600px)]:overflow-y-auto">
+          <div role="region" aria-labelledby="pos-menu-heading" tabIndex={0} className="min-h-0 p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring desktop:lg:[@media(min-height:600px)]:flex-1 desktop:lg:[@media(min-height:600px)]:overflow-y-auto">
             <div className="mb-4 flex items-center justify-between gap-2"><h2 id="pos-menu-heading" className="text-lg font-semibold">Menu</h2><span className="text-xs text-slate-500">{visibleItems.length} menu items</span></div>
             <div className="relative"><Search aria-hidden="true" className="absolute left-3 top-3.5 size-4 text-slate-400" /><Input type="search" aria-label="Search menu" placeholder="Search menu..." className="h-11 pl-10" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
             <div className="my-4 flex flex-wrap gap-2" aria-label="Menu categories">{POS_CATEGORIES.map((item) => <Button key={item.value} type="button" className="min-h-11 rounded-full" variant={category === item.value ? "default" : "outline"} aria-pressed={category === item.value} onClick={() => setCategory(item.value)}>{item.label}</Button>)}</div>
@@ -187,8 +188,8 @@ export function RestaurantPos({ tables, orders, menuItems, settings, initialOrde
           </div>
         </section>
 
-        <section className="min-h-0 min-w-0 self-start overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm desktop:lg:[@media(min-height:600px)]:flex desktop:lg:[@media(min-height:600px)]:flex-col desktop:lg:[@media(min-height:600px)]:self-stretch" aria-labelledby="pos-cart-heading" aria-busy={isPending}>
-          <div className="min-h-0 desktop:lg:[@media(min-height:600px)]:flex-1 desktop:lg:[@media(min-height:600px)]:overflow-y-auto">
+        <section className="min-h-0 min-w-0 self-start rounded-lg border border-slate-200 bg-white shadow-sm desktop:lg:[@media(min-height:600px)]:overflow-hidden desktop:lg:[@media(min-height:600px)]:flex desktop:lg:[@media(min-height:600px)]:flex-col desktop:lg:[@media(min-height:600px)]:self-stretch" aria-labelledby="pos-cart-heading" aria-busy={isPending}>
+          <div role="region" aria-labelledby="pos-cart-heading" tabIndex={0} className="min-h-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring desktop:lg:[@media(min-height:600px)]:flex-1 desktop:lg:[@media(min-height:600px)]:overflow-y-auto">
             <div className="border-b p-4"><div className="flex items-center justify-between gap-2"><h2 id="pos-cart-heading" className="text-lg font-semibold">{activeOrder?.destination ?? "No orders yet"}</h2>{activeOrder && <span className="flex items-center gap-1 text-sm"><Users aria-hidden="true" className="size-4" />{activeOrder.guestCount} guests</span>}</div>{activeOrder && <p className="mt-1 text-xs text-slate-500">KOT {activeOrder.orderNo} · {activeOrder.waiterName}</p>}</div>
             {!activeOrder ? <div className="p-8 text-center text-sm text-slate-500"><ShoppingBag aria-hidden="true" className="mx-auto mb-3 size-8" />Select an order from a table or the active bills list.</div> : <>
               {activeOrder.status === "BILLED" && <div className="border-b bg-amber-50 p-4 text-sm text-amber-900"><p>Bill confirmed. Items are locked until the order is reopened.</p><Button type="button" className="mt-2 min-h-11" variant="outline" disabled={disabled} onClick={() => mutate(() => reopenOrder({ orderId: activeOrder.id }))}>Reopen Order</Button></div>}

@@ -131,7 +131,7 @@ function SummaryRow({
 
 function MetricBox({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border-slate-200 p-3 first:border-b sm:p-4 sm:first:border-r sm:first:border-b-0">
+    <div className="border-slate-200 p-3 first:border-b sm:first:border-r sm:first:border-b-0">
       <div className="text-xs font-medium text-slate-500">
         {label}
       </div>
@@ -147,7 +147,7 @@ function ZeroBalanceNotice({ balance }: { balance: number }) {
 
   if (balanceState === "due") {
     return (
-      <div className="mt-4 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+      <div className="mt-3 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-red-700">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div>
           <div className="font-semibold text-sm">{checkoutBalanceHeading(balance)}</div>
@@ -161,7 +161,7 @@ function ZeroBalanceNotice({ balance }: { balance: number }) {
 
   if (balanceState === "credit") {
     return (
-      <div className="mt-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-800">
+      <div className="mt-3 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div>
           <div className="font-semibold text-sm">{checkoutBalanceHeading(balance)}</div>
@@ -175,7 +175,7 @@ function ZeroBalanceNotice({ balance }: { balance: number }) {
   }
 
   return (
-    <div className="mt-4 flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
+    <div className="mt-3 flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">
       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <div>
         <div className="font-semibold text-sm">{checkoutBalanceHeading(balance)}</div>
@@ -200,10 +200,10 @@ function PreviewBill({
 }) {
   return (
     <section className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
-      <div className="bg-slate-50 border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-700">
+      <div className="bg-slate-50 border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 sm:px-5">
         {"Preview Bill"}
       </div>
-      <div className="p-5 text-sm">
+      <div className="p-4 text-sm sm:p-5">
         <div className="border-b border-slate-100 pb-3 text-center">
           <div className="text-sm font-bold uppercase text-slate-800">
             {settings.hotelName}
@@ -415,7 +415,7 @@ export default async function CheckOutPage({ params }: CheckOutPageProps) {
         </Link>
       </header>
 
-      <div className="grid items-start gap-3 desktop:lg:grid-cols-2">
+      <div className="grid items-start gap-4 desktop:lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-3">
           <StepCard title="1. Verify Zero Balance Due">
             <div className="p-4 text-sm sm:p-5">
@@ -462,7 +462,7 @@ export default async function CheckOutPage({ params }: CheckOutPageProps) {
           <StepCard title="3. Complete Check-out">
             {isClosed ? (
               <div className="space-y-3 p-4 sm:p-5">
-                <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
+                <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <div>
                     <p className="text-sm font-semibold">Check-out completed</p>

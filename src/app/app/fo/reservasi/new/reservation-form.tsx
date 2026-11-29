@@ -1432,7 +1432,7 @@ export function ReservationForm({
           isCreateMode && "gap-2 [&_[data-slot=form-item]]:gap-1 [&_label]:text-xs [&_h2]:text-sm [&_input]:text-[13px] [&_select]:text-[13px] [&_textarea]:text-[13px] [&_button]:text-[13px] [&_[data-slot=input]]:min-h-11",
         )}
       >
-          <div className={cn("grid", isCreateMode ? "gap-2 items-stretch desktop:xl:grid-cols-[minmax(0,1fr)_300px]" : "gap-4 items-start desktop:lg:grid-cols-[minmax(0,1fr)_360px]")}>
+          <div className={cn("grid", isCreateMode ? "gap-2 items-start desktop:xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]" : "gap-4 items-start desktop:lg:grid-cols-[minmax(0,1fr)_360px]")}>
             <div className={isCreateMode ? "min-w-0 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-sm" : "flex min-w-0 flex-col gap-4 desktop:lg:pt-px"}>
             <section className={formSectionClassName} aria-labelledby="stay-details-title">
               <div className={compactCardHeader}>
@@ -1945,17 +1945,17 @@ export function ReservationForm({
             </div>
 
             {isCreateMode ? (
-              <aside className="min-w-0 rounded-lg border border-slate-200 bg-white shadow-sm" style={reservationAsideStyle}>
-                <div className="desktop:xl:sticky desktop:xl:top-(--reservation-aside-top-offset)">
+              <aside className="min-w-0 rounded-lg border border-slate-200 bg-white shadow-sm desktop:xl:sticky desktop:xl:top-(--reservation-aside-top-offset) desktop:xl:flex desktop:xl:max-h-(--reservation-aside-max-height) desktop:xl:flex-col desktop:xl:overflow-hidden" style={reservationAsideStyle}>
+                <div className="desktop:xl:min-h-0 desktop:xl:flex-1 desktop:xl:overflow-y-auto">
                   {advanceDepositPanel}
                   {reservationSummary}
-                  {showFooter ? (
-                    <div className="border-t border-slate-200 p-2">
-                      {reservationActionHint ? <div className="mb-2 text-xs">{reservationActionHint}</div> : null}
-                      <div className="flex flex-col gap-2 [&>*]:w-full">{reservationActions}</div>
-                    </div>
-                  ) : null}
                 </div>
+                {showFooter ? (
+                  <div className="border-t border-slate-200 p-2 desktop:xl:shrink-0">
+                    {reservationActionHint ? <div className="mb-2 text-xs">{reservationActionHint}</div> : null}
+                    <div className="flex flex-col gap-2 [&>*]:w-full">{reservationActions}</div>
+                  </div>
+                ) : null}
               </aside>
             ) : (
             <aside

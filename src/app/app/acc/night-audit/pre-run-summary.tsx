@@ -45,7 +45,12 @@ function MetricRow({ label, value }: { label: string; value: string }) {
 
 export function PreRunSummary({ plan }: PreRunSummaryProps) {
   return (
-    <div className="grid gap-4">
+    <div
+      className="grid gap-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring desktop:lg:[@media(min-height:600px)]:max-h-[calc(100dvh-320px)] desktop:lg:[@media(min-height:600px)]:overflow-y-auto"
+      role="region"
+      aria-label="Pre-audit review"
+      tabIndex={0}
+    >
       {plan.warnings.length > 0 ? (
         <section className="border border-amber-200 bg-amber-50 rounded-lg p-4 text-sm text-amber-900">
           <div className="text-xs font-bold uppercase tracking-[0.08em] text-amber-800">
@@ -105,7 +110,12 @@ export function PreRunSummary({ plan }: PreRunSummaryProps) {
               />
             </div>
 
-            <div className="mt-3 max-h-[340px] overflow-x-auto overflow-y-auto rounded-lg border border-border" role="region" aria-label="In-house reservations" tabIndex={0}>
+            <div
+              className="mt-3 max-h-[340px] overflow-x-auto overflow-y-auto rounded-lg border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              role="region"
+              aria-label="In-house reservations"
+              tabIndex={0}
+            >
               <table className="w-full min-w-[760px] border-collapse text-sm">
                 <thead>
                   <tr>
@@ -209,7 +219,12 @@ export function PreRunSummary({ plan }: PreRunSummaryProps) {
         <div className="border-b border-border px-5 py-4 text-base font-semibold tracking-tight text-foreground rounded-t-lg">
           {"ARTICLES TO BE POSTED"}
         </div>
-        <div className="overflow-auto">
+        <div
+          className="m-3.5 max-h-[340px] overflow-x-auto overflow-y-auto rounded-lg border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          role="region"
+          aria-label="Articles to be posted"
+          tabIndex={0}
+        >
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
               <tr>

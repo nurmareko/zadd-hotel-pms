@@ -346,7 +346,7 @@ export default async function HkRoomsPage({
                 Worksheet · {formatISODate(date)}
               </CardTitle>
             </CardHeader>
-            <CardContent className="min-w-0 p-0">
+            <CardContent className="min-w-0 p-0 desktop:lg:[@media(min-height:600px)]:[&>[role=region]]:max-h-[calc(100dvh-320px)] desktop:lg:[@media(min-height:600px)]:[&>[role=region]]:overflow-y-auto">
               <RoomBoardTable
                 rows={rows}
                 dateIso={dateIso}
@@ -407,8 +407,8 @@ export default async function HkRoomsPage({
           />
         </TabsContent>
       </Tabs>
-      <div className="mt-4 space-y-3 md:mt-6">
-        <details className="rounded-lg border border-border bg-card">
+      <div className="mt-4 grid min-w-0 items-start gap-3 md:mt-6 desktop:grid-cols-2">
+        <details className="min-w-0 rounded-lg border border-border bg-card">
           <summary className="min-h-11 cursor-pointer rounded-lg px-4 py-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             Amenities Inventory
             {amenitiesStock.lowStockCount > 0 && (
@@ -421,7 +421,7 @@ export default async function HkRoomsPage({
             <AmenitiesInventoryCard {...amenitiesStock} />
           </div>
         </details>
-        <details className="rounded-lg border border-border bg-card">
+        <details className="min-w-0 rounded-lg border border-border bg-card">
           <summary className="min-h-11 cursor-pointer rounded-lg px-4 py-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             Housekeeping SOP Guide
           </summary>
