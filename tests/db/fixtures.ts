@@ -142,6 +142,7 @@ export async function createReservationFixture({
   roomId = null,
   arrivalDate = "2026-08-05",
   nightlyRates = [550_000],
+  deposit = nightlyRates[0] ?? 0,
   status = ReservationStatus.CONFIRMED,
   depositStatus = DepositStatus.PENDING,
   arrangementType = ArrangementType.RO,
@@ -157,6 +158,7 @@ export async function createReservationFixture({
   roomId?: number | null;
   arrivalDate?: string;
   nightlyRates?: Prisma.Decimal.Value[];
+  deposit?: Prisma.Decimal.Value;
   status?: ReservationStatus;
   depositStatus?: DepositStatus;
   arrangementType?: ArrangementType;
@@ -187,6 +189,7 @@ export async function createReservationFixture({
       adults,
       children,
       status,
+      deposit,
       depositStatus,
       arrangementType,
       rateAmount: nightlyRates[0] ?? 0,

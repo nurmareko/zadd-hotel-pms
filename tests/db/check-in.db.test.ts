@@ -83,6 +83,7 @@ async function createBasicReservation(options: {
   depositStatus?: DepositStatus;
   roomStatus?: RoomStatus;
   nightlyRates?: number[];
+  deposit?: number;
 } = {}) {
   const user = await createUser();
   const roomType = await createRoomType();
@@ -97,6 +98,7 @@ async function createBasicReservation(options: {
     guestId: guest.id,
     arrivalDate: options.arrivalDate,
     depositStatus: options.depositStatus,
+    deposit: options.deposit,
     nightlyRates: options.nightlyRates ?? [FIRST_NIGHT_RATE, 410_000],
   });
 
@@ -187,6 +189,41 @@ describe("check-in database actions", () => {
         String(FIRST_NIGHT_RATE),
       );
       expect(await prisma.folio.count({ where: { reservationId: reservation.id } })).toBe(1);
+    });
+
+    it("collects the persisted custom deposit rather than the first-night rate or a crafted amount", async () => {
+      const { reservation } = await createBasicReservation({ deposit: 200_000 });
+
+      const result = await collectCheckInDeposit(
+        depositFormData(reservation.id, { amount: "1", depositAmount: "999999999" }),
+      );
+
+      expect(result).toMatchObject({
+        ok: true,
+        payment: { amount: "200000", method: "CASH" },
+        alreadyCollected: false,
+      });
+      const persisted = await prisma.reservation.findUniqueOrThrow({
+        where: { id: reservation.id },
+        include: { folio: { include: { payments: true } } },
+      });
+      expect(persisted.deposit.toString()).toBe("200000");
+      expect(persisted.depositStatus).toBe(DepositStatus.COLLECTED);
+      expect(persisted.folio?.payments).toHaveLength(1);
+      expect(persisted.folio?.payments[0]?.amount.toString()).toBe("200000");
+    });
+
+    it("rejects a zero persisted deposit without falling back to the first-night rate", async () => {
+      const { reservation } = await createBasicReservation({ deposit: 0 });
+
+      const result = await collectCheckInDeposit(depositFormData(reservation.id));
+
+      expect(result).toMatchObject({ ok: false, code: "DEPOSIT_RATE_UNAVAILABLE" });
+      expect(await prisma.reservation.findUniqueOrThrow({
+        where: { id: reservation.id },
+      })).toEqual(reservation);
+      expect(await prisma.folio.count()).toBe(0);
+      expect(await prisma.payment.count()).toBe(0);
     });
 
     it("rejects COLLECTED status without a matching deposit payment", async () => {
@@ -391,10 +428,10 @@ describe("check-in database actions", () => {
       expect(persistedRoom.status).toBe(RoomStatus.VC);
     });
 
-    it("blocks a room with an overlapping active dated block before mutation even when the deposit is consistent", async () => {
+    it("blocks a VC room with an overlapping active dated block before mutation even when the deposit is consistent", async () => {
       const { user, guest, reservation, room } = await createBasicReservation({
         depositStatus: DepositStatus.COLLECTED,
-        roomStatus: RoomStatus.OOO,
+        roomStatus: RoomStatus.VC,
       });
       await createConsistentCollectedDeposit(reservation.id, user.id);
       await prisma.roomBlock.create({
@@ -433,11 +470,36 @@ describe("check-in database actions", () => {
       expect(persistedRoom).toEqual(room);
     });
 
-    it.each([RoomStatus.VC, RoomStatus.OOO])("atomically persists GRC data, checks in the reservation, and marks an unblocked %s room OC", async (roomStatus) => {
+    it("rejects a physical OOO room without a dated block and leaves check-in state unchanged", async () => {
+      const { user, guest, reservation, room } = await createBasicReservation({
+        depositStatus: DepositStatus.COLLECTED,
+        roomStatus: RoomStatus.OOO,
+      });
+      const { folio, payment } = await createConsistentCollectedDeposit(reservation.id, user.id);
+
+      const result = await completeCheckIn(
+        checkInFormData(reservation.id, room.id),
+        { redirectAfterCheckIn: false },
+      );
+
+      expect(result).toEqual({
+        ok: false,
+        code: "ROOM_OOO",
+        error: "The selected room is OOO. Select another room.",
+        field: "roomId",
+      });
+      expect(await prisma.guest.findUniqueOrThrow({ where: { id: guest.id } })).toEqual(guest);
+      expect(await prisma.reservation.findUniqueOrThrow({ where: { id: reservation.id } })).toEqual(reservation);
+      expect(await prisma.room.findUniqueOrThrow({ where: { id: room.id } })).toEqual(room);
+      expect(await prisma.payment.findMany({ where: { folioId: folio.id } })).toEqual([payment]);
+      expect(await prisma.activityLog.count({ where: { action: "CHECK_IN_COMPLETED" } })).toBe(0);
+    });
+
+    it("atomically persists GRC data, checks in the reservation, and marks an unblocked VC room OC", async () => {
       const { user, guest, reservation, room, roomType } =
         await createBasicReservation({
           depositStatus: DepositStatus.COLLECTED,
-          roomStatus,
+          roomStatus: RoomStatus.VC,
         });
       const { folio } = await createConsistentCollectedDeposit(
         reservation.id,

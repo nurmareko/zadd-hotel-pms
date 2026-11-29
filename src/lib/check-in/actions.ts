@@ -1003,9 +1003,12 @@ export async function collectCheckInDeposit(
     return authFailure ?? checkInFailure("SESSION_EXPIRED");
   }
 
-  const parsed = DepositCollectionSchema.safeParse(
-    Object.fromEntries(formData),
-  );
+  // Check-in collects the stored requirement; amount overrides belong to advance collection.
+  const parsed = DepositCollectionSchema.safeParse({
+    reservationId: formData.get("reservationId"),
+    depositMethod: formData.get("depositMethod"),
+    depositReference: formData.get("depositReference") ?? undefined,
+  });
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field =
