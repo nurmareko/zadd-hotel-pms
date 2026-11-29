@@ -510,7 +510,7 @@ export function TapeChart({ data, days, todayIso }: TapeChartProps) {
 
                 if (row.kind === "room") {
                   const unavailableToday = row.room.isBlockedToday || row.room.status === "OOO";
-                  const outOfOrderLabel = row.room.status === "OOO" ? "Physical Status: Out of Order" : "Out of Order";
+                  const outOfOrderLabel = row.room.status === "OOO" ? "Physical Status: Out of Order" : "Out of Order (Blocked)";
                   return (
                     <div
                       key={`room-${row.room.id}`}
@@ -526,12 +526,13 @@ export function TapeChart({ data, days, todayIso }: TapeChartProps) {
                           <span
                             className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-red-600"
                             aria-label={outOfOrderLabel}
+                            title={`${outOfOrderLabel}${row.room.status !== "OOO" ? ` · Physical Status: ${ROOM_STATUS_FULL_NAMES[row.room.status]}` : row.room.isBlockedToday ? " · Blocked today" : ""}`}
                           >
                             <Wrench
                               className="h-3 w-3 text-red-500"
                               aria-hidden="true"
                             />
-                            OOO
+                            {row.room.status === "OOO" ? "OOO" : "Out of Order (Blocked)"}
                           </span>
                         ) : (
                           <span className="shrink-0 text-xs font-semibold text-slate-500">
@@ -549,7 +550,7 @@ export function TapeChart({ data, days, todayIso }: TapeChartProps) {
                         const isUnavailable = block || (day.iso === todayIso && unavailableToday);
                         const blockLabel = block
                           ? `Room ${row.room.number} ${day.iso}: Unavailable — ${ROOM_BLOCK_REASON_LABELS[block.reason]}${block.note ? ` — ${block.note}` : ""}`
-                          : `Room ${row.room.number} ${day.iso}: Unavailable — ${row.room.isBlockedToday ? "Blocked today" : "Physical Status: OOO"}`;
+                          : `Room ${row.room.number} ${day.iso}: Unavailable — ${row.room.isBlockedToday ? "Out of Order (Blocked)" : "Physical Status: OOO"}`;
 
                         return isUnavailable ? (
                           <div

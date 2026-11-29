@@ -4,6 +4,7 @@ import { addDateOnlyDays, hotelTodayDateOnly, parseISODateOnly, todayDateOnly } 
 import { prisma, TRANSACTION_OPTIONS } from "@/lib/prisma";
 import { validateRoomTypeCapacity } from "@/lib/reservation-capacity";
 import { RoomBlockError } from "./errors";
+import { ROOM_BLOCK_REASON_LABELS } from "./overlap";
 import { activeRoomBlockWhere, detectRoomBlockReservationConflicts } from "./queries";
 import type { CreateRoomBlockValues } from "./schema";
 
@@ -126,11 +127,21 @@ export async function setHousekeepingRoomStatus(
     }
 
     if (room.status === "OOO") {
-      // Release all covering blocks together; future and expired blocks are untouched.
       const blocks = await tx.roomBlock.findMany({
         where: { roomId, status: "ACTIVE", startDate: { lte: today }, endDate: { gt: today } },
-        select: { id: true },
+        select: { id: true, startDate: true, endDate: true, reason: true, note: true },
       });
+      // Check every covering block before releasing any HK-generated one-day blocks.
+      const protectedBlock = blocks.find((block) =>
+        block.note !== "Manual OOO block from Housekeeping" ||
+        addDateOnlyDays(block.startDate, 1).getTime() !== block.endDate.getTime(),
+      );
+      if (protectedBlock) {
+        throw new RoomBlockError(
+          "ACTIVE_BLOCK_EXISTS",
+          `Room ${room.number} is blocked for ${ROOM_BLOCK_REASON_LABELS[protectedBlock.reason]} until ${protectedBlock.endDate.toISOString().slice(0, 10)} (exclusive). Release the block in Front Office > Room Blocks before changing the room status.`,
+        );
+      }
       if (blocks.length) {
         const released = await tx.roomBlock.updateMany({
           where: { id: { in: blocks.map((block) => block.id) }, roomId, status: "ACTIVE" },

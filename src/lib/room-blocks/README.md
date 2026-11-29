@@ -1,4 +1,4 @@
-# Room blocks — issue #213 Phase 2
+# Room blocks
 
 ## Consumer contracts
 
@@ -63,23 +63,73 @@ started (`startDate <= hotel today`) and no other active block covers today. Thi
 allows explicit release of an expired block, but releasing an unrelated future
 block never clears current OOO. No historical OOO ownership or backfill dates are
 inferred. An already released block is an idempotent no-op. Future/expired blocks alone do
-not mark a room OOO on creation. Automatic day-boundary status synchronization is
-not part of Phase 2; availability is always derived from dated blocks, not OOO.
+not mark a room OOO on creation. Dated inventory availability is derived from
+blocks; physical OOO separately gates arrivals on or before hotel today. Night
+Audit reconciles physical status as described below.
+
+## OOO vs Room Block Operational Contract
+
+- **Physical state:** `Room.status = OOO` describes the room's current operational
+  condition. It is not a dated inventory hold and does not by itself establish
+  reservation availability.
+- **Inventory:** an `ACTIVE` Room Block removes the room from inventory for its
+  half-open hotel-date range `[startDate, endDate)`. Future and expired blocks do
+  not cover today; `RELEASED` blocks do not reduce availability. Physical room
+  readiness and inventory availability are separate checks.
+- **Manual Housekeeping OOO:** entering OOO creates a one-day block for hotel
+  today with the exact note `Manual OOO block from Housekeeping`. Leaving OOO
+  through either the board or override can release covering blocks only when
+  every block has that exact note **and** `endDate = startDate + 1 day`. This is
+  the compatibility marker, not a creator-role inference. A multi-day block with
+  the same note is protected, as is a one-day FO block without that exact note.
+- **Protected exit:** any other covering `ACTIVE` block rejects the entire
+  transition with `RoomBlockError("ACTIVE_BLOCK_EXISTS", ...)`. The message names
+  the room, reason, exclusive end date, and directs staff to **Front Office >
+  Room Blocks** (`/app/fo/room-blocks`) for explicit release. Mixed blocks reject
+  before any releases, room updates, or logs. Future/expired blocks are untouched;
+  an OOO room with no covering block can still leave OOO. Occupancy, unfinished
+  cleaning, conditional-write checks, room locks, serializable transactions, and
+  bounded whole-transaction retries remain in force.
+- **Existing Night Audit behavior (unchanged by #317):** `executeNightAudit` in
+  `src/lib/night-audit.ts` reconciles rooms against the **next business date**,
+  not wall-clock today. It locks candidate rooms in ascending ID order and
+  re-reads room/block state. A covering active block sets physical status to OOO;
+  OOO without a covering block becomes VD for cleaning (including orphan OOO).
+  A checked-in guest or started-but-unfinished cleaning session prevents the
+  physical transition and produces a warning. Successful transitions have an HK
+  log; unchanged status is a no-op. This reconciliation does **not** release or
+  rewrite block records. Closing-day metrics are calculated before reconciliation.
+
+HK and FO owners should review this boundary together: a physical status override
+must not silently cancel a scheduled inventory hold. Transaction-double unit
+coverage is not proof of PostgreSQL concurrency behavior.
 
 ## Integration and migration caveat
 
-Reservation create/edit, dropdown options, and check-in readiness/transaction
-checks use dated blocks. Allocation errors return `ROOM_BLOCKED` with Indonesian
-reason/date copy. Existing `ROOM_OOO` error constants remain for compatibility but
-no longer gate these flows. Money/deposit/signature operations remain canonical.
+The #317 backend contract separates dated inventory from physical readiness:
+reservation create/edit rejects a physically OOO room when `arrivalDate <= hotel
+today`, even without an overlapping active block. For a future arrival, current
+OOO status alone does not prevent allocation if no active block overlaps the stay;
+all other reservation guards still apply. Dated-block conflicts return
+`ROOM_BLOCKED` with English reason/date guidance. Physical OOO remains a separate
+guard, not merely a compatibility error constant. Check-in readiness and
+transaction checks must still enforce physical readiness and dated blocks.
+Money/deposit/signature operations remain canonical.
 
-A legacy OOO room with no active dated block is bookable. Schema migration alone
-does not turn legacy OOO statuses into blocks; ensure real outages have block data
-before rollout. The live DB inspected during this implementation had no active
-blocks and room 108 still marked OOO. No seed/reset or data backfill was run.
+**Current UI limitation:** the reservation room dropdown excludes OOO rooms
+regardless of the selected dates. It is therefore more restrictive than the
+backend for future arrivals: a future allocation allowed by the backend may not
+be selectable in the dropdown. Do not describe the dropdown as date-aware for
+physical OOO filtering.
 
-Tape chart, navigation, management UI, and HK override ownership are later phases
-and remain untouched. HK owners should review the new transaction-owned status
-logs. Unit tests cover operation/error paths using transaction doubles; they are
-not evidence of PostgreSQL race behavior. Review serializable/lock reasoning and
-use a dedicated safe TEST_DATABASE_URL for DB-backed concurrency validation.
+Legacy OOO statuses are not automatically converted into dated blocks. A legacy
+OOO room without an overlapping active block remains blocked for arrivals on or
+before hotel today, but current OOO alone does not block future arrivals at the
+backend. Record real scheduled outages as dated blocks to protect future inventory.
+
+Overall #317 includes UI and reservation-action changes as well as the shared
+OOO-exit protection. HK and FO owners should review the status protection,
+operator guidance, and allocation behavior together. Unit tests cover
+operation/error paths using transaction doubles; they are not evidence of
+PostgreSQL race behavior. Review serializable/lock reasoning and use a dedicated
+safe TEST_DATABASE_URL for DB-backed concurrency validation.

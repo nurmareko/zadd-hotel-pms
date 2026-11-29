@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { todayDateOnly } from "@/lib/date-only";
 import { formatCompactDateID } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { can } from "@/lib/permissions";
 
 import { ActionPanel } from "./action-panel";
 import { HousekeeperWorkPanel } from "./housekeeper-work-panel";
@@ -65,7 +66,8 @@ export default async function HKRoomDetailPage({
   const currentUserId = Number(session?.user.id);
   const canInspect =
     session?.user.role === "HK" || session?.user.role === "ADMIN" || session?.user.role === "GM";
-  const [room, activeCleaningSession, latestCompletedCleaningSession, assignment, latestStatusLog] =
+  const canManageRoomBlocks = !!session?.user.role && can(session.user.role, "room_blocks:manage");
+  const [room, activeCleaningSession, latestCompletedCleaningSession, assignment, latestStatusLog, activeRoomBlock] =
     await Promise.all([
       prisma.room.findUnique({
         where: { id: parsedRoomId },
@@ -128,6 +130,16 @@ export default async function HKRoomDetailPage({
           linenChanged: true,
           towelChanged: true,
         },
+      }),
+      prisma.roomBlock.findFirst({
+        where: {
+          roomId: parsedRoomId,
+          status: "ACTIVE",
+          startDate: { lte: today },
+          endDate: { gt: today },
+        },
+        orderBy: [{ startDate: "desc" }, { id: "desc" }],
+        select: { reason: true, startDate: true, endDate: true, note: true },
       }),
     ]);
 
@@ -271,18 +283,25 @@ export default async function HKRoomDetailPage({
         {canInspect && !isAssignedToCurrentUser ? (
           <HousekeeperDeniedPanel />
         ) : null}
-        {canInspect ? (
+        {canInspect || room.status === RoomStatus.OOO ? (
           <>
-            {!isAssignedToCurrentUser || room.status === RoomStatus.VCU ? (
+            {!isAssignedToCurrentUser || room.status === RoomStatus.VCU || room.status === RoomStatus.OOO ? (
               <ActionPanel
                 roomId={room.id}
                 status={room.status}
                 activeCleaningSession={activeCleaningSessionForPanel}
                 latestCompletedCleaningSession={latestCompletedCleaningSessionForPanel}
                 assignedHousekeeperName={assignment?.housekeeper.fullName ?? null}
+                activeRoomBlock={activeRoomBlock ? {
+                  reason: activeRoomBlock.reason,
+                  startDate: activeRoomBlock.startDate.toISOString().slice(0, 10),
+                  endDate: activeRoomBlock.endDate.toISOString().slice(0, 10),
+                  note: activeRoomBlock.note,
+                } : null}
+                canManageRoomBlocks={canManageRoomBlocks}
               />
             ) : null}
-            <RoomHistory logs={room.housekeepingLogs} />
+            {canInspect ? <RoomHistory logs={room.housekeepingLogs} /> : null}
           </>
         ) : null}
       </div>

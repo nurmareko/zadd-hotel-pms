@@ -73,6 +73,7 @@ export function CreateBlockDialog({ rooms, today, tomorrow }: { rooms: RoomOptio
           <DialogTitle>Create Room Block</DialogTitle>
           <DialogDescription>The room cannot be reserved during the blocked period. The end date is not included in the blocked nights.</DialogDescription>
         </DialogHeader>
+        <p className="text-sm text-muted-foreground">Blocking a room for today sets its operational status to Out of Order (OOO). Future blocks activate into OOO at business-day rollover.</p>
         <form ref={formRef} onSubmit={submit} noValidate className="space-y-4" aria-busy={pending}>
           <fieldset disabled={pending} className="space-y-4">
             <div className="space-y-1.5"><label htmlFor="block-room" className="text-sm font-medium">Room</label>

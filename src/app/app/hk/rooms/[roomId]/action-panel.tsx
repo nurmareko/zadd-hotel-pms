@@ -1,4 +1,10 @@
-import { RoomStatus } from "@prisma/client";
+import { RoomStatus, type RoomBlockReason } from "@prisma/client";
+import { parseISO } from "date-fns";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { formatCompactDateID } from "@/lib/format";
+import { ROOM_BLOCK_REASON_LABELS } from "@/lib/room-blocks/overlap";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ActiveCleaningPanel } from "./active-cleaning-panel";
@@ -20,9 +26,16 @@ type ActionPanelProps = {
     towelChanged?: boolean;
   } | null;
   assignedHousekeeperName: string | null;
+  activeRoomBlock?: {
+    reason: RoomBlockReason;
+    startDate: string;
+    endDate: string;
+    note: string | null;
+  } | null;
+  canManageRoomBlocks?: boolean;
 };
 
-function InfoCard({ title, children }: { title: string; children: string }) {
+function InfoCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card className="rounded-lg p-0">
       <CardHeader className="border-b border-border px-5 py-4 rounded-t-lg">
@@ -41,7 +54,40 @@ export function ActionPanel({
   activeCleaningSession,
   latestCompletedCleaningSession,
   assignedHousekeeperName,
+  activeRoomBlock = null,
+  canManageRoomBlocks = false,
 }: ActionPanelProps) {
+  if (status === RoomStatus.OOO) {
+    return (
+      <InfoCard title="Out of Order (OOO)">
+        <div className="space-y-3">
+          {activeRoomBlock ? (
+            <>
+              <p>This room is Out of Order under an active Room Block.</p>
+              <dl className="space-y-2">
+                <div><dt className="font-medium text-foreground">Reason</dt><dd>{ROOM_BLOCK_REASON_LABELS[activeRoomBlock.reason]}</dd></div>
+                <div><dt className="font-medium text-foreground">Blocked period</dt><dd>{formatCompactDateID(parseISO(activeRoomBlock.startDate))} up to but not including {formatCompactDateID(parseISO(activeRoomBlock.endDate))}</dd></div>
+                {activeRoomBlock.note ? (
+                  <div><dt className="font-medium text-foreground">Notes</dt><dd className="whitespace-pre-wrap break-words">{activeRoomBlock.note}</dd></div>
+                ) : null}
+              </dl>
+            </>
+          ) : (
+            <p>No active room block covers today. The room’s operational status is still Out of Order.</p>
+          )}
+          <p>Coordinate with Front Office to review room blocks and return the room to service.</p>
+          {canManageRoomBlocks ? (
+            <Link href="/app/fo/room-blocks" className="inline-flex min-h-11 items-center rounded-md font-medium text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              Open Front Office Room Blocks
+            </Link>
+          ) : (
+            <p>Ask Front Office to review this room in Room Blocks.</p>
+          )}
+        </div>
+      </InfoCard>
+    );
+  }
+
   if (activeCleaningSession) {
     return (
       <ActiveCleaningPanel
@@ -67,14 +113,6 @@ export function ActionPanel({
         roomId={roomId}
         latestCompletedCleaningSession={latestCompletedCleaningSession}
       />
-    );
-  }
-
-  if (status === RoomStatus.OOO) {
-    return (
-      <InfoCard title="Actions">
-        This room is under maintenance. Contact an administrator to restore its status.
-      </InfoCard>
     );
   }
 

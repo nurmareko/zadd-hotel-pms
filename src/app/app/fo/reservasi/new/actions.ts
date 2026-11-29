@@ -378,6 +378,13 @@ async function validateReservationRoomAssignment(
     });
   }
 
+  if (room.status === RoomStatus.OOO && input.arrivalDate <= hotelTodayDateOnly()) {
+    return reservationFailure("ROOM_UNAVAILABLE", {
+      message: `Room ${room.number} is currently Out of Order. Select another room or release its block.`,
+      field: "roomId",
+    });
+  }
+
   const overlappingReservation = await tx.reservation.findFirst({
     where: {
       ...(reservationId ? { id: { not: reservationId } } : {}),

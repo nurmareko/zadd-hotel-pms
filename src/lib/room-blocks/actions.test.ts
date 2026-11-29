@@ -34,6 +34,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe.each(["board", "override"] as const)("atomic HK %s transitions", (source) => {
+  const generatedBlock = {
+    id: 1, roomId: 10, startDate: new Date("2026-09-14"), endDate: new Date("2026-09-15"),
+    reason: "MAINTENANCE", status: "ACTIVE", note: "Manual OOO block from Housekeeping",
+  };
+
   async function change(status: "OOO" | "VD" | "VC" | "OC") {
     if (source === "override") return setRoomStatusOverride(10, status);
     const form = new FormData();
@@ -44,6 +49,7 @@ describe.each(["board", "override"] as const)("atomic HK %s transitions", (sourc
 
   beforeEach(() => {
     mocks.auth.mockResolvedValue({ user: { id: "7", role: "HK" } });
+    tx.roomBlock.findMany.mockResolvedValue([generatedBlock]);
   });
 
   it("creates a one-day block and OOO log in one transaction", async () => {
@@ -67,15 +73,15 @@ describe.each(["board", "override"] as const)("atomic HK %s transitions", (sourc
     expect(tx.room.updateMany).toHaveBeenCalledWith({ where: { id: 10, status: "VC" }, data: { status: "OOO" } });
   });
 
-  it("atomically releases every current block and uses the requested target status", async () => {
+  it("atomically releases covering HK-generated one-day blocks and uses the requested target status", async () => {
     tx.room.findUnique.mockResolvedValue({ id: 10, number: "101", roomTypeId: 2, status: "OOO" });
-    tx.roomBlock.findMany.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    tx.roomBlock.findMany.mockResolvedValue([generatedBlock, { ...generatedBlock, id: 2 }]);
     tx.roomBlock.updateMany.mockResolvedValue({ count: 2 });
     expect(await change("VC")).toEqual({ ok: true });
     expect(mocks.transaction).toHaveBeenCalledOnce();
     expect(tx.roomBlock.findMany).toHaveBeenCalledWith({
       where: { roomId: 10, status: "ACTIVE", startDate: { lte: new Date("2026-09-14") }, endDate: { gt: new Date("2026-09-14") } },
-      select: { id: true },
+      select: { id: true, startDate: true, endDate: true, reason: true, note: true },
     });
     expect(tx.roomBlock.updateMany).toHaveBeenCalledWith({
       where: { id: { in: [1, 2] }, roomId: 10, status: "ACTIVE" }, data: { status: "RELEASED" },
@@ -83,6 +89,24 @@ describe.each(["board", "override"] as const)("atomic HK %s transitions", (sourc
     expect(tx.room.updateMany).toHaveBeenCalledWith({ where: { id: 10, status: "OOO" }, data: { status: "VC" } });
     expect(tx.housekeepingLog.create).toHaveBeenCalledOnce();
     expect(tx.housekeepingLog.create.mock.calls[0][0].data).toMatchObject({ oldStatus: "OOO", newStatus: "VC", updatedById: 7 });
+  });
+
+  it.each([
+    ["multi-day with exact HK note", { endDate: new Date("2026-09-17") }],
+    ["FO one-day", { note: "Front Office maintenance" }],
+  ])("preserves protected-block guidance for mixed blocks containing %s", async (_, overrides) => {
+    tx.room.findUnique.mockResolvedValue({ id: 10, number: "101", roomTypeId: 2, status: "OOO" });
+    const protectedBlock = { ...generatedBlock, id: 2, ...overrides };
+    tx.roomBlock.findMany.mockResolvedValue([generatedBlock, protectedBlock]);
+    expect(await change("VC")).toEqual({
+      ok: false,
+      error: `Room 101 is blocked for Maintenance until ${protectedBlock.endDate.toISOString().slice(0, 10)} (exclusive). Release the block in Front Office > Room Blocks before changing the room status.`,
+    });
+    await expect(mocks.transaction.mock.results[0].value).rejects.toMatchObject({ code: "ACTIVE_BLOCK_EXISTS" });
+    expect(tx.roomBlock.updateMany).not.toHaveBeenCalled();
+    expect(tx.room.updateMany).not.toHaveBeenCalled();
+    expect(tx.housekeepingLog.create).not.toHaveBeenCalled();
+    expect(mocks.revalidate).not.toHaveBeenCalled();
   });
 
   it("can clear physical OOO without a covering block", async () => {
@@ -127,6 +151,7 @@ describe.each(["board", "override"] as const)("atomic HK %s transitions", (sourc
     tx.room.findUnique.mockResolvedValue({ id: 10, roomTypeId: 2, status: "OOO" });
     tx.roomBlock.updateMany.mockResolvedValue({ count: 0 });
     expect(await change("VD")).toMatchObject({ ok: false });
+    expect(tx.roomBlock.updateMany).toHaveBeenCalledOnce();
     expect(tx.room.updateMany).not.toHaveBeenCalled();
     expect(tx.housekeepingLog.create).not.toHaveBeenCalled();
     expect(mocks.revalidate).not.toHaveBeenCalled();

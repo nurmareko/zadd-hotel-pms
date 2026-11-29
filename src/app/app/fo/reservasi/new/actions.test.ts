@@ -1038,6 +1038,47 @@ describe("catalog-backed reservation snapshots", () => {
 });
 
 describe("reservation action failure boundary", () => {
+  it.each(["2026-10-01T17:00:00Z", "2026-09-30T17:00:00Z"])("rejects physical OOO for an arrival on or before hotel today at %s", async (now) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(now));
+    try {
+      const tx = transactionClient({
+        roomType: { id: 1, baseRate: 500_000, capacity: 2 },
+        room: { id: 10, number: "101", roomTypeId: 1, status: RoomStatus.OOO },
+      });
+      runTransactionWith(tx);
+      expect(await createReservation(validCreateInput)).toMatchObject({
+        ok: false,
+        code: "ROOM_UNAVAILABLE",
+        error: "Room 101 is currently Out of Order. Select another room or release its block.",
+        field: "rooms.0.roomId",
+      });
+      expect(tx.reservation.findFirst).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("continues to dated availability checks for a future arrival in a physical OOO room", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-30T16:59:59Z"));
+    try {
+      const tx = transactionClient({
+        roomType: { id: 1, baseRate: 500_000, capacity: 2 },
+        room: { id: 10, number: "101", roomTypeId: 1, status: RoomStatus.OOO },
+        overlap: { id: 99 },
+      });
+      runTransactionWith(tx);
+      expect(await createReservation(validCreateInput)).toMatchObject({
+        ok: false,
+        code: "ROOM_UNAVAILABLE",
+        error: "Room 101 is no longer available for those dates. Select another room.",
+      });
+      expect(tx.reservation.findFirst).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("distinguishes a missing session from an insufficient role", async () => {
     mocks.auth.mockResolvedValueOnce(null);
     await expect(createReservation(validCreateInput)).resolves.toMatchObject({

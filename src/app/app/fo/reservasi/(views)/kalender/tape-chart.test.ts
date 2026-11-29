@@ -161,7 +161,7 @@ describe("tape chart dated block cells", () => {
 
   it.each([
     ["OOO", false, "Physical Status: Out of Order"],
-    ["VC", true, "Out of Order"],
+    ["VC", true, "Out of Order (Blocked)"],
     ["OOO", true, "Physical Status: Out of Order"],
   ] as const)("disables today's cell for status %s and blockedToday %s", (status, blockedToday, label) => {
     const html = renderChart([], blockedToday, "2026-09-14", status);
@@ -182,6 +182,24 @@ describe("tape chart dated block cells", () => {
     expect(cell).not.toContain("href=");
     for (let day = 15; day < 28; day++) expect(html).toContain(bookingLabel(day));
     expect(html).not.toContain("roomBlockBar");
+  });
+
+  it("distinguishes a blocked clean room from physical OOO", () => {
+    const html = renderChart([block], true, "2026-09-15", "VC");
+    expect(html).toContain('aria-label="Out of Order (Blocked)"');
+    expect(html).toContain('title="Out of Order (Blocked) · Physical Status: Vacant clean"');
+    expect(html).not.toContain("Physical Status: Out of Order");
+    expect(html).not.toContain(bookingLabel(15));
+    expect(html).toContain(bookingLabel(17));
+  });
+
+  it("does not present a future block as today's physical status", () => {
+    const html = renderChart([block], false, "2026-09-14", "VC");
+    expect(html).toContain("Vacant clean");
+    expect(html).not.toContain('aria-label="Out of Order (Blocked)"');
+    expect(html).not.toContain("Physical Status: Out of Order");
+    expect(html).toContain(bookingLabel(14));
+    expect(html).not.toContain(bookingLabel(15));
   });
 
   it("counts the union of physical OOO and blocked rooms without double counting", () => {
