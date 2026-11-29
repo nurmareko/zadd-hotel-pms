@@ -35,20 +35,42 @@ export default async function LoginPage() {
             <BrandBlock inverted />
           </div>
 
-          <div className="mt-16 max-w-md">
-            <h1 className="text-[32px] font-bold leading-tight text-white">
-              Hotel Management
-            </h1>
-            <p className="mt-4 text-[15px] leading-relaxed text-white/80">
-              A modern operations workspace designed for hospitality training
-              and professionals. Supporting Front Office, Housekeeping,
-              Food & Beverage, Accounting, and General Manager teams.
-            </p>
+          <div className="my-10 flex items-center justify-center rounded-lg border border-white/80 bg-white px-5 py-4 shadow-[0_8px_24px_rgba(0,0,0,0.2)]">
+            <Image
+              src="/images/smk-telkom-logo.png"
+              alt="SMK Pariwisata Telkom Bandung"
+              width={940}
+              height={570}
+              priority
+              className="h-auto w-full max-w-[290px] object-contain"
+            />
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/20 pt-6 text-[12px] font-medium text-white/75">
-            <span>Secure Access</span>
-            <span>Role-Based Workspace</span>
+          <div className="flex items-center justify-between gap-3 rounded-md border border-white/80 bg-white px-3 py-2.5 shadow-sm">
+            <Image
+              src="/images/logo-fit-telkom.png"
+              alt="Fakultas Ilmu Terapan Telkom University"
+              width={837}
+              height={159}
+              priority
+              className="h-8 w-auto max-w-[58%] object-contain"
+            />
+            <Image
+              src="/images/logo-dho-telkom.png"
+              alt="Diploma of Hotel Operations Telkom University"
+              width={935}
+              height={939}
+              priority
+              className="h-11 w-11 shrink-0 object-contain"
+            />
+            <Image
+              src="/images/logo-cube.png"
+              alt="Partner Logo"
+              width={838}
+              height={965}
+              priority
+              className="h-11 w-auto shrink-0 object-contain"
+            />
           </div>
         </section>
 
@@ -87,14 +109,14 @@ function BrandBlock({
       <div
         className={
           inverted
-            ? "flex shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/15 text-white shadow-sm"
-            : "flex shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-slate-900 shadow-sm"
+            ? "flex shrink-0 items-center justify-center rounded-lg border border-white/80 bg-white text-emerald-950 shadow-[0_4px_12px_rgba(0,0,0,0.22)]"
+            : "flex shrink-0 items-center justify-center rounded-lg border border-emerald-900/15 bg-emerald-950 text-white shadow-sm"
         }
         style={{
-          width: compact ? 36 : 40,
-          height: compact ? 36 : 40,
-          fontSize: compact ? 16 : 18,
-          fontWeight: 600,
+          width: compact ? 40 : 48,
+          height: compact ? 40 : 48,
+          fontSize: compact ? 19 : 23,
+          fontWeight: 700,
         }}
       >
         Z
@@ -103,8 +125,8 @@ function BrandBlock({
         <div
           className={
             inverted
-              ? "text-[13px] font-medium text-white/70"
-              : "text-[13px] font-medium text-slate-500"
+              ? "text-[13px] font-semibold tracking-[0.12em] text-white"
+              : "text-[13px] font-semibold tracking-[0.12em] text-emerald-800"
           }
         >
           ZADD
@@ -113,7 +135,7 @@ function BrandBlock({
           className={
             inverted
               ? "text-[16px] font-semibold leading-tight text-white"
-              : "text-[16px] font-semibold leading-tight text-slate-900"
+              : "text-[16px] font-bold leading-tight text-emerald-950"
           }
         >
           Hotel Management
