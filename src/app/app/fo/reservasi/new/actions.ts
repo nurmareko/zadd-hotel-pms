@@ -60,6 +60,7 @@ import {
 } from "./reservation-errors";
 import {
   OptionalCustomRateSchema,
+  OptionalCustomMealUnitPriceSchema,
   createEditReservationSchema,
   createUnifiedReservationSchema,
   type EditReservationValues,
@@ -103,6 +104,7 @@ const ReservationQuoteSchema = z
       .min(1)
       .max(20),
     arrangementType: z.nativeEnum(ArrangementType),
+    customMealUnitPrice: OptionalCustomMealUnitPriceSchema,
     arrivalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     departureDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   })
@@ -168,6 +170,7 @@ const RESERVATION_VALIDATION_FIELDS = new Set<ReservationActionField>([
 ]);
 
 const SAFE_VALIDATION_MESSAGE_PREFIXES = [
+  "Custom meal unit price",
   "Custom rate reason",
   "Custom rate",
   "Address must not exceed",
@@ -188,7 +191,6 @@ const SAFE_VALIDATION_MESSAGE_PREFIXES = [
   "Guest name",
   "Phone number",
   "Advance deposit",
-  "Deposit cannot be negative",
   "Add at least",
   "Date",
   "Invalid date",
@@ -543,6 +545,14 @@ async function runCreateReservationTransaction(
         }
         const schedule = applyReservationNightRateOverride(standardSchedule, room.customRate);
         const amount = new Prisma.Decimal(input.advanceDepositAmount ?? schedule[0].rate);
+        if (amount.lessThanOrEqualTo(0)) {
+          return {
+            ...reservationFailure("INVALID_RESERVATION_DATA", {
+              message: "Advance deposit must be greater than zero.",
+            }),
+            field: "advanceDepositAmount" as const,
+          };
+        }
         // Nightly rates already include the meal-plan allocation.
         const packageTotal = schedule.reduce((total, night) => total.plus(night.rate), new Prisma.Decimal(0));
         if (amount.greaterThan(packageTotal)) {
@@ -642,7 +652,11 @@ async function runCreateReservationTransaction(
             mealSnapshot: {
               arrangementType: input.arrangementType,
               mealPax: room.adults + room.children,
-              unitPriceOverride: new Prisma.Decimal(mealPlanPrices[input.arrangementType]),
+              unitPriceOverride: new Prisma.Decimal(
+                input.arrangementType === ArrangementType.RO
+                  ? 0
+                  : input.customMealUnitPrice ?? mealPlanPrices[input.arrangementType],
+              ),
             },
           }),
         });
@@ -1073,7 +1087,11 @@ export async function getReservationQuote(
       const nightlyMealSnapshot = createReservationNightMealSnapshot(
         parsed.data.arrangementType,
         pax,
-        new Prisma.Decimal(mealPlanPrices[parsed.data.arrangementType]),
+        new Prisma.Decimal(
+          parsed.data.arrangementType === ArrangementType.RO
+            ? 0
+            : parsed.data.customMealUnitPrice ?? mealPlanPrices[parsed.data.arrangementType],
+        ),
       );
       const unitPrice = new Prisma.Decimal(
         nightlyMealSnapshot.mealUnitPrice ?? 0,

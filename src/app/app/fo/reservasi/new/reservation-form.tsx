@@ -169,12 +169,13 @@ function pricingKey(
   departureDate: string,
   arrangementType: string,
   rooms: Array<{ roomTypeId: string; adults: string; children: string; customRate?: string }>,
+  customMealUnitPrice?: number,
 ) {
   const roomKey = rooms
     .map((room) => `${room.roomTypeId}:${room.adults}:${room.children}:${room.customRate ?? ""}`)
     .join(",");
 
-  return `${arrivalDate}|${departureDate}|${arrangementType}|${roomKey}`;
+  return `${arrivalDate}|${departureDate}|${arrangementType}|${roomKey}|${customMealUnitPrice ?? ""}`;
 }
 
 function nightsBetween(arrivalDate: string, departureDate: string) {
@@ -390,6 +391,7 @@ export function ReservationForm({
       "rooms",
     ],
   });
+  const customMealUnitPrice = useWatch({ control: form.control, name: "customMealUnitPrice" });
   const watchedRoomRows = useMemo(() => roomRows ?? [], [roomRows]);
   const selectedRoomIds = useMemo(
     () =>
@@ -409,6 +411,7 @@ export function ReservationForm({
     departureDate,
     arrangementType,
     watchedRoomRows,
+    arrangementType === "RO" ? undefined : customMealUnitPrice,
   );
   const initialPricingKey = pricingKey(
     defaultValues.arrivalDate,
@@ -463,6 +466,7 @@ export function ReservationForm({
       () =>
         getReservationQuote({
           rooms: watchedRoomRows,
+          customMealUnitPrice: arrangementType === "RO" ? undefined : customMealUnitPrice,
           arrangementType,
           arrivalDate,
           departureDate,
@@ -512,6 +516,7 @@ export function ReservationForm({
     arrivalDate,
     canResolveQuote,
     currentPricingKey,
+    customMealUnitPrice,
     departureDate,
     mode,
     pricingChanged,
@@ -520,6 +525,15 @@ export function ReservationForm({
 
   const activeQuote =
     resolvedQuote?.key === currentPricingKey ? resolvedQuote : null;
+  const quotedDeposits = activeQuote?.deposits;
+  const defaultDeposit = quotedDeposits?.every((amount) => amount === quotedDeposits[0])
+    ? quotedDeposits[0] : undefined;
+  useEffect(() => {
+    if (isCreateMode && quotedDeposits?.length &&
+        !form.getFieldState("advanceDepositAmount").isDirty) {
+      form.setValue("advanceDepositAmount", defaultDeposit, { shouldValidate: true });
+    }
+  }, [defaultDeposit, quotedDeposits, form, isCreateMode]);
   const quoteRequested =
     canResolveQuote && !(mode === "edit" && !pricingChanged);
   const isQuotePending = quoteRequested && activeQuote === null;
@@ -1037,6 +1051,7 @@ export function ReservationForm({
   );
 
   const arrangementField = (
+    <div className="grid gap-2">
                       <FormField
                         control={form.control}
                         name="arrangementType"
@@ -1058,6 +1073,27 @@ export function ReservationForm({
                           </FormItem>
                         )}
                       />
+      {isCreateMode && arrangementType !== "RO" ? (
+        <FormField
+          control={form.control}
+          name="customMealUnitPrice"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Custom Arrangement Rate (Rp / guest / night)</FormLabel>
+              <FormControl>
+                <Input {...field} type="number" min={0} max={100_000_000} step="any"
+                  value={field.value ?? ""}
+                  onChange={(event) => field.onChange(event.target.value === "" ? undefined : Number(event.target.value))}
+                  placeholder={formatIDR(arrangementTypeOptions.find((option) => option.value === arrangementType)?.price ?? 0)}
+                  className={fieldClassName} disabled={isSubmitting || isCreated} />
+              </FormControl>
+              <p className="text-xs text-slate-500">Leave blank to use the catalog rate. Allocated within the room package.</p>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      ) : null}
+    </div>
   );
   const arrangementBreakdown = (
                     <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-slate-600" aria-label="Estimated arrangement allocation">
@@ -1088,7 +1124,7 @@ export function ReservationForm({
                     <div className="contents">
                       <h2 id="advance-deposit-title" className={sectionTitleClassName}>Advance Deposit</h2>
                       <p id="advance-deposit-help" className="order-last w-full text-xs text-slate-500">
-                        Blank = first-night rate per room. Maximum: each room’s package total.
+                        Default: first-night rate per room. Mandatory (&gt; Rp 0). Maximum: each room’s package total.
                       </p>
                     </div>
                     <span className="num text-sm font-bold text-slate-900" aria-live="polite">
@@ -1101,13 +1137,18 @@ export function ReservationForm({
                       name="advanceDepositAmount"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Deposit Amount (Rp per room)</FormLabel>
+                          <FormLabel>Deposit Amount (Rp per room) <RequiredMark /></FormLabel>
                           <FormControl>
-                            <Input {...field} type="number" min={0} step="any" value={field.value ?? ""}
+                            <Input {...field} type="number" min={1} step="any" value={field.value ?? ""}
                               onChange={(event) => field.onChange(event.target.value === "" ? undefined : Number(event.target.value))}
-                              placeholder="First-night rate" className={fieldClassName}
+                              placeholder={quotedDeposits && defaultDeposit === undefined ? "Varies by room" : "First-night rate"} className={fieldClassName}
                               disabled={isSubmitting || isCreated} aria-describedby={advanceDepositAmount === undefined ? "advance-deposit-help" : "advance-deposit-help deposit-amount-help"} />
                           </FormControl>
+                          {advanceDepositAmount === undefined && quotedDeposits && defaultDeposit === undefined ? (
+                            <p className="text-xs text-slate-500">
+                              {quotedDeposits.map((amount, index) => `Room ${index + 1}: ${formatIDR(amount)}`).join(" · ")}
+                            </p>
+                          ) : null}
                           {advanceDepositAmount !== undefined ? (
                             <p id="deposit-amount-help" className="text-xs text-slate-500">
                               {formatIDR(advanceDepositAmount)} × {watchedRoomRows.length} rooms = {formatIDR(totalDeposit)}

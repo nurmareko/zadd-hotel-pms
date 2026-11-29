@@ -31,13 +31,13 @@ describe("creation contact and deposit validation", () => {
   it("preserves optional edit phone", () => {
     expect(EditReservationSchema.parse({ ...validInput, ...validInput.rooms[0], phone: "" }).phone).toBeNull();
   });
-  it("does not require payment details when explicit zero skips collection", () => {
-    expect(UnifiedReservationSchema.safeParse({ ...validInput, advanceDepositAmount: 0, collectDepositNow: true }).success).toBe(true);
+  it("does not allow zero to bypass deposit collection validation", () => {
+    expect(UnifiedReservationSchema.safeParse({ ...validInput, advanceDepositAmount: 0, collectDepositNow: true }).success).toBe(false);
   });
-  it.each([undefined, 0, 125000, 12.5])("accepts numeric creation deposit %j", (advanceDepositAmount) => {
+  it.each([undefined, 1, 125000, 12.5])("accepts numeric creation deposit %j", (advanceDepositAmount) => {
     expect(UnifiedReservationSchema.parse({ ...validInput, advanceDepositAmount }).advanceDepositAmount).toBe(advanceDepositAmount);
   });
-  it.each([-1, "100", null, NaN, Infinity])("rejects invalid creation deposit %j", (advanceDepositAmount) => {
+  it.each([0, 0.5, -1, "100", null, NaN, Infinity])("rejects invalid creation deposit %j", (advanceDepositAmount) => {
     expect(UnifiedReservationSchema.safeParse({ ...validInput, advanceDepositAmount }).success).toBe(false);
   });
   it.each([undefined, 1, 125000])("accepts optional positive collection amount %j", (amount) => {
@@ -45,6 +45,18 @@ describe("creation contact and deposit validation", () => {
   });
   it.each([0, -1, "100", null, NaN, Infinity])("rejects invalid collection amount %j", (amount) => {
     expect(DepositCollectionSchema.safeParse({ reservationId: 1, depositMethod: "CASH", amount }).success).toBe(false);
+  });
+});
+
+describe("custom meal unit price schema", () => {
+  it.each([undefined, 0, 12.5, 100_000_000])("accepts optional numeric price %j", (customMealUnitPrice) => {
+    expect(UnifiedReservationSchema.parse({ ...validInput, customMealUnitPrice }).customMealUnitPrice).toBe(customMealUnitPrice);
+  });
+
+  it.each([-1, 100_000_001, NaN, Infinity, -Infinity, "45000", "", null, true])("rejects invalid price %j at its field", (customMealUnitPrice) => {
+    const result = UnifiedReservationSchema.safeParse({ ...validInput, customMealUnitPrice });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues[0].path).toEqual(["customMealUnitPrice"]);
   });
 });
 

@@ -93,6 +93,12 @@ export function reservationCapacityError(totalGuests: number, capacity: number) 
   return `Guest count (${totalGuests}) exceeds the room type capacity (${capacity})`;
 }
 
+export const OptionalCustomMealUnitPriceSchema = z
+  .number("Custom meal unit price must be a number")
+  .min(0, "Custom meal unit price cannot be negative")
+  .max(100_000_000, "Custom meal unit price must not exceed 100,000,000")
+  .optional();
+
 const CreateReservationObjectSchema = z.object({
     guestId: z.coerce.number().int().positive().nullable().optional(),
     fullName: z
@@ -133,6 +139,7 @@ const CreateReservationObjectSchema = z.object({
       .min(0, "Child count cannot be negative"),
     reservationType: z.nativeEnum(ReservationType),
     arrangementType: z.nativeEnum(ArrangementType),
+    customMealUnitPrice: OptionalCustomMealUnitPriceSchema,
     notes: OptionalTextSchema,
 });
 
@@ -209,7 +216,7 @@ const BaseUnifiedReservationSchema = CreateReservationObjectSchema.omit({
   .extend({
     ...UnifiedRoomFields,
     advanceDepositAmount: z.number("Advance deposit must be a number")
-      .min(0, "Deposit cannot be negative").optional(),
+      .min(1, "Advance deposit must be at least 1").optional(),
     collectDepositNow: z.boolean().optional().default(false),
     depositMethod: z.enum(checkInDepositMethods, {
       error: "Select a deposit payment method",
@@ -218,7 +225,7 @@ const BaseUnifiedReservationSchema = CreateReservationObjectSchema.omit({
       .max(100, "Text must be at most 100 characters").optional(),
   })
   .superRefine((value, context) => {
-    if (!value.collectDepositNow || value.advanceDepositAmount === 0) return;
+    if (!value.collectDepositNow) return;
     if (!value.depositMethod) {
       context.addIssue({
         code: "custom",
@@ -433,6 +440,7 @@ export type CreateReservationInput = {
   children: string;
   reservationType: ReservationType;
   arrangementType: ArrangementType;
+  customMealUnitPrice?: number;
   notes: string;
   stayFeeKinds?: ReservationStayFeeKind[];
 };

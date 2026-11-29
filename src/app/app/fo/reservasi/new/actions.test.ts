@@ -205,15 +205,15 @@ afterEach(() => {
 });
 
 describe("advance deposit validation", () => {
-  it("returns the exact negative deposit message from schema and action", async () => {
-    const input = { ...validCreateInput, advanceDepositAmount: -1 };
+  it.each([-1, 0, 0.5])("rejects deposit %i with the exact schema and action message", async (advanceDepositAmount) => {
+    const input = { ...validCreateInput, advanceDepositAmount };
     const parsed = UnifiedReservationSchema.safeParse(input);
     expect(parsed.success).toBe(false);
     if (!parsed.success) expect(parsed.error.issues[0]).toMatchObject({
-      path: ["advanceDepositAmount"], message: "Deposit cannot be negative",
+      path: ["advanceDepositAmount"], message: "Advance deposit must be at least 1",
     });
     expect(await createReservation(input)).toMatchObject({
-      ok: false, field: "advanceDepositAmount", error: "Deposit cannot be negative",
+      ok: false, field: "advanceDepositAmount", error: "Advance deposit must be at least 1",
     });
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
@@ -328,7 +328,7 @@ describe("per-room custom rates", () => {
     return tx;
   }
 
-  it.each([0, 250_000, 1_100_000])("persists custom deposit %i per room and skips zero collection", async (advanceDepositAmount) => {
+  it.each([1, 250_000, 1_100_000])("persists and collects positive custom deposit %i per room", async (advanceDepositAmount) => {
     mocks.resolveNightlySchedule.mockResolvedValue(standardSchedule());
     const tx = creationTransaction();
     mocks.collectAdvanceDeposit.mockResolvedValue({ ok: true });
@@ -353,6 +353,101 @@ describe("per-room custom rates", () => {
     expect(tx.guest.create).not.toHaveBeenCalled();
     expect(tx.reservation.create).not.toHaveBeenCalled();
     expect(mocks.collectAdvanceDeposit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { arrangementType: "BB", customMealUnitPrice: 45_000, expected: 45_000 },
+    { arrangementType: "BB", customMealUnitPrice: 12.5, expected: 12.5 },
+    { arrangementType: "HB", customMealUnitPrice: 0, expected: 0 },
+    { arrangementType: "FB", customMealUnitPrice: 100_000_000, expected: 100_000_000 },
+    { arrangementType: "BB", customMealUnitPrice: undefined, expected: 75_000 },
+    { arrangementType: "HB", customMealUnitPrice: undefined, expected: 150_000 },
+    { arrangementType: "FB", customMealUnitPrice: undefined, expected: 200_000 },
+    { arrangementType: "RO", customMealUnitPrice: 45_000, expected: 0 },
+  ])("quotes and persists meal override $customMealUnitPrice for $arrangementType without inflating the package", async ({ arrangementType, customMealUnitPrice, expected }) => {
+    mocks.resolveNightlySchedule.mockResolvedValue(standardSchedule());
+    const catalog = [
+      { code: "MEAL-BB", defaultPrice: new Prisma.Decimal(75_000) },
+      { code: "MEAL-HB", defaultPrice: new Prisma.Decimal(150_000) },
+      { code: "MEAL-FB", defaultPrice: new Prisma.Decimal(200_000) },
+    ];
+    mocks.articleFindMany.mockResolvedValue(catalog);
+    const input = { ...validCreateInput, arrangementType, customMealUnitPrice, departureDate: "2026-10-03", advanceDepositAmount: 1_100_000, rooms: [{ ...validCreateInput.rooms[0], roomId: null, adults: 1, children: 1 }] };
+    expect(UnifiedReservationSchema.parse(input).customMealUnitPrice).toBe(customMealUnitPrice);
+    expect(await getReservationQuote(input)).toMatchObject({
+      ok: true, reservationTotal: "1100000", roomTotal: "1100000", deposits: ["500000"],
+      inclusionTotal: String(expected * 4),
+      inclusionRooms: [{ pax: 2, nights: 2, unitPrice: String(expected), total: String(expected * 4) }],
+    });
+    const tx = creationTransaction();
+    tx.article.findMany.mockResolvedValue(catalog);
+    expect(await createReservation(input)).toMatchObject({ ok: true });
+    const nights = tx.reservationNight.createMany.mock.calls[0][0].data;
+    expect(nights).toHaveLength(2);
+    for (const night of nights) {
+      expect(Number(night.mealUnitPrice ?? 0)).toBe(expected);
+      expect(Number(night.mealAmount ?? 0)).toBe(expected * 2);
+    }
+    expect(tx.reservation.create.mock.calls[0][0].data.deposit).toEqual(new Prisma.Decimal(1_100_000));
+    expect(tx.article.findMany).toHaveBeenCalled();
+  });
+
+  it("resolves omitted meal and deposit defaults again inside creation rather than reusing a quote", async () => {
+    mocks.resolveNightlySchedule.mockResolvedValue(standardSchedule());
+    mocks.articleFindMany.mockResolvedValue([{ code: "MEAL-BB", defaultPrice: new Prisma.Decimal(75_000) }]);
+    const input = { ...validCreateInput, arrangementType: "BB", rooms: [{ ...validCreateInput.rooms[0], roomId: null }], collectDepositNow: true, depositMethod: "CASH" };
+    expect(await getReservationQuote(input)).toMatchObject({ ok: true, deposits: ["500000"], inclusionRooms: [expect.objectContaining({ unitPrice: "75000" })] });
+    mocks.resolveNightlySchedule.mockResolvedValue(standardSchedule([550_000, 600_000]));
+    const tx = creationTransaction();
+    tx.article.findMany.mockResolvedValue([{ code: "MEAL-BB", defaultPrice: new Prisma.Decimal(80_000) }]);
+    mocks.collectAdvanceDeposit.mockResolvedValue({ ok: true });
+    expect(await createReservation(input)).toMatchObject({ ok: true });
+    expect(tx.reservation.create.mock.calls[0][0].data.deposit).toEqual(new Prisma.Decimal(550_000));
+    expect(tx.reservationNight.createMany.mock.calls[0][0].data[0].mealUnitPrice).toEqual(new Prisma.Decimal(80_000));
+    expect(mocks.collectAdvanceDeposit).toHaveBeenCalledWith(expect.objectContaining({ amount: 550_000 }));
+    expect(mocks.resolveNightlySchedule).toHaveBeenLastCalledWith(expect.anything(), tx);
+  });
+
+  it.each([-1, 100_000_001, NaN, Infinity, "45000", null, true])("rejects invalid meal override %j before quote or creation", async (customMealUnitPrice) => {
+    const input = { ...validCreateInput, customMealUnitPrice };
+    expect(await getReservationQuote(input)).toMatchObject({ ok: false, code: "INVALID_RESERVATION_DATA" });
+    expect(await createReservation(input)).toMatchObject({ ok: false, code: "INVALID_RESERVATION_DATA" });
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.resolveNightlySchedule).not.toHaveBeenCalled();
+  });
+
+  it.each([0, -1])("rejects a non-positive transaction-resolved default deposit %i before writes", async (rate) => {
+    mocks.resolveNightlySchedule.mockResolvedValue(standardSchedule([rate, 600_000]));
+    const tx = creationTransaction();
+    expect(await createReservation({ ...validCreateInput, rooms: [{ ...validCreateInput.rooms[0], roomId: null }] })).toMatchObject({ ok: false, code: "INVALID_RESERVATION_DATA", field: "advanceDepositAmount" });
+    expect(tx.guest.create).not.toHaveBeenCalled();
+    expect(tx.reservation.create).not.toHaveBeenCalled();
+    expect(tx.reservationNight.createMany).not.toHaveBeenCalled();
+    expect(mocks.collectAdvanceDeposit).not.toHaveBeenCalled();
+  });
+
+  it("rejects a zero default deposit on a later room before writing any sibling", async () => {
+    mocks.resolveNightlySchedule.mockResolvedValue(standardSchedule());
+    const tx = creationTransaction();
+    const room = { ...validCreateInput.rooms[0], roomId: null };
+    expect(await createReservation({
+      ...validCreateInput,
+      rooms: [room, { ...room, customRate: "0" }],
+      collectDepositNow: true,
+      depositMethod: "CASH",
+    })).toMatchObject({ ok: false, code: "INVALID_RESERVATION_DATA", field: "advanceDepositAmount" });
+    expect(tx.guest.create).not.toHaveBeenCalled();
+    expect(tx.reservation.create).not.toHaveBeenCalled();
+    expect(tx.reservationNight.createMany).not.toHaveBeenCalled();
+    expect(mocks.collectAdvanceDeposit).not.toHaveBeenCalled();
+  });
+
+  it("does not let a custom meal allocation raise the deposit ceiling", async () => {
+    mocks.resolveNightlySchedule.mockResolvedValue(standardSchedule());
+    const tx = creationTransaction();
+    expect(await createReservation({ ...validCreateInput, arrangementType: "BB", customMealUnitPrice: 500_000, advanceDepositAmount: 1_100_001, rooms: [{ ...validCreateInput.rooms[0], roomId: null }] })).toMatchObject({ ok: false, code: "INVALID_RESERVATION_DATA", field: "advanceDepositAmount", error: expect.stringContaining("package total") });
+    expect(tx.guest.create).not.toHaveBeenCalled();
+    expect(tx.reservation.create).not.toHaveBeenCalled();
   });
 
   it("quotes all room types using minimum daily capacity before current rows", async () => {
@@ -414,6 +509,11 @@ describe("per-room custom rates", () => {
     const quote = await getReservationQuote(input);
     expect(quote).toMatchObject({ ok: true, roomTotal: String(effective[0] + effective[1]), deposits: [String(effective[0])], standardFirstNightRates: [500_000] });
     const tx = creationTransaction();
+    if (effective[0] === 0) {
+      expect(await createReservation(input)).toMatchObject({ ok: false, code: "INVALID_RESERVATION_DATA", field: "advanceDepositAmount" });
+      expect(tx.guest.create).not.toHaveBeenCalled();
+      return;
+    }
     expect(await createReservation(input)).toMatchObject({ ok: true });
     expect(mocks.resolveNightlySchedule).toHaveBeenLastCalledWith({ roomTypeId: 1, arrivalDate: "2026-10-01", departureDate: "2026-10-03" }, tx);
     expect(tx.reservation.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ rateAmount: new Prisma.Decimal(effective[0]), deposit: new Prisma.Decimal(effective[0]) }) }));
@@ -437,12 +537,12 @@ describe("per-room custom rates", () => {
 
   it("keeps mixed rooms independent and omits empty reasons from audit metadata", async () => {
     mocks.resolveNightlySchedule.mockResolvedValue(standardSchedule());
-    const input = { ...validCreateInput, departureDate: "2026-10-03", rooms: ["0", undefined, "700000"].map((customRate) => ({ ...validCreateInput.rooms[0], roomId: null, customRate, customRateReason: "   " })) };
-    expect(await getReservationQuote(input)).toMatchObject({ ok: true, roomTotal: "2500000", deposits: ["0", "500000", "700000"], standardFirstNightRates: [500_000, 500_000, 500_000] });
+    const input = { ...validCreateInput, departureDate: "2026-10-03", rooms: ["100000", undefined, "700000"].map((customRate) => ({ ...validCreateInput.rooms[0], roomId: null, customRate, customRateReason: "   " })) };
+    expect(await getReservationQuote(input)).toMatchObject({ ok: true, roomTotal: "2700000", deposits: ["100000", "500000", "700000"], standardFirstNightRates: [500_000, 500_000, 500_000] });
     const tx = creationTransaction();
     expect(await createReservation(input)).toMatchObject({ ok: true });
-    expect(tx.reservationNight.createMany.mock.calls.map(([args]) => args.data.map((night: Prisma.ReservationNightCreateManyInput) => Number(night.rateAmount)))).toEqual([[0, 0], [500_000, 600_000], [700_000, 700_000]]);
-    expect(mocks.logActivity.mock.calls.map(([args]) => args.metadata?.customRate)).toEqual([0, undefined, 700_000]);
+    expect(tx.reservationNight.createMany.mock.calls.map(([args]) => args.data.map((night: Prisma.ReservationNightCreateManyInput) => Number(night.rateAmount)))).toEqual([[100_000, 100_000], [500_000, 600_000], [700_000, 700_000]]);
+    expect(mocks.logActivity.mock.calls.map(([args]) => args.metadata?.customRate)).toEqual([100_000, undefined, 700_000]);
     for (const [audit] of mocks.logActivity.mock.calls) expect(audit.metadata ?? {}).not.toHaveProperty("reason");
     expect(mocks.resolveNightlySchedule).toHaveBeenCalledTimes(2);
   });
@@ -469,8 +569,9 @@ describe("per-room custom rates", () => {
     expect(await getReservationQuote(input)).toMatchObject({ ok: true, roomTotal: "0", inclusionTotal: "300000", reservationTotal: "0", deposits: ["0"] });
     const tx = creationTransaction();
     tx.article.findMany.mockResolvedValue([{ code: "MEAL-BB", defaultPrice: new Prisma.Decimal(75_000) }]);
-    expect(await createReservation(input)).toMatchObject({ ok: true });
-    expect(tx.reservationNight.createMany).toHaveBeenCalledWith({ data: expect.arrayContaining([expect.objectContaining({ rateAmount: new Prisma.Decimal(0), mealAmount: new Prisma.Decimal(150_000), mealPax: 2 })]) });
+    expect(await createReservation(input)).toMatchObject({ ok: false, code: "INVALID_RESERVATION_DATA", field: "advanceDepositAmount" });
+    expect(tx.guest.create).not.toHaveBeenCalled();
+    expect(tx.reservationNight.createMany).not.toHaveBeenCalled();
   });
 
   it.each([
