@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { getRoleHome } from "@/lib/role-routes";
+import { loginLogos, resolveLoginBrand } from "@/lib/login-brand";
 
 import { LoginForm } from "./login-form";
 
@@ -12,6 +13,9 @@ export default async function LoginPage() {
   if (session?.user) {
     redirect(getRoleHome(session.user.role));
   }
+
+  const brand = resolveLoginBrand(process.env.LOGIN_BRAND, process.env.VERCEL_PROJECT_ID);
+  const logo = brand === "pms" ? null : loginLogos[brand];
 
   return (
     <main className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-emerald-950 p-4 font-jakarta text-slate-900 sm:p-8">
@@ -35,17 +39,29 @@ export default async function LoginPage() {
             <BrandBlock inverted />
           </div>
 
-          <div className="my-10 flex items-center justify-center rounded-lg border border-white/80 bg-white px-5 py-4 shadow-[0_8px_24px_rgba(0,0,0,0.2)]">
-            <Image
-              src="/images/smk-telkom-logo.png"
-              alt="SMK Pariwisata Telkom Bandung"
-              width={940}
-              height={570}
-              priority
-              className="h-auto w-full max-w-[290px] object-contain"
-            />
-          </div>
+          {logo ? (
+            <div className="my-10 flex items-center justify-center rounded-lg border border-white/80 bg-white px-5 py-4 shadow-[0_8px_24px_rgba(0,0,0,0.2)]">
+              <Image
+                {...logo}
+                alt={logo.alt}
+                priority
+                className="h-auto max-h-[290px] w-full max-w-[290px] object-contain"
+              />
+            </div>
+          ) : (
+            <div className="mt-16 max-w-md">
+              <h1 className="text-[32px] font-bold leading-tight text-white">
+                Hotel Management
+              </h1>
+              <p className="mt-4 text-[15px] leading-relaxed text-white/80">
+                A modern operations workspace designed for hospitality training
+                and professionals. Supporting Front Office, Housekeeping,
+                Food &amp; Beverage, Accounting, and General Manager teams.
+              </p>
+            </div>
+          )}
 
+          {brand === "partel" ? (
           <div className="flex items-center justify-between gap-3 rounded-md border border-white/80 bg-white px-3 py-2.5 shadow-sm">
             <Image
               src="/images/logo-fit-telkom.png"
@@ -72,12 +88,28 @@ export default async function LoginPage() {
               className="h-11 w-auto shrink-0 object-contain"
             />
           </div>
+          ) : (
+            <div className="flex items-center justify-between border-t border-white/20 pt-6 text-[12px] font-medium text-white/75">
+              <span>Secure Access</span>
+              <span>Role-Based Workspace</span>
+            </div>
+          )}
         </section>
 
         <section className="flex flex-1 items-center justify-center bg-stone-50/95 px-6 py-10 sm:px-10 sm:py-16">
           <div className="w-full max-w-[380px]">
             <div className="mb-8 md:hidden">
               <BrandBlock compact />
+              {logo && (
+                <div className="mt-6 flex justify-center rounded-lg bg-white p-4">
+                  <Image
+                    {...logo}
+                    alt={logo.alt}
+                    priority
+                    className="h-auto max-h-32 w-auto max-w-full object-contain"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="mb-8 text-center">

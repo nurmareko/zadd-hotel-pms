@@ -90,6 +90,31 @@ CLI deployments require a clean **tracked** working tree. Untracked files are no
 
 **First deployment caveat:** current Vercel documentation says a project's first deployment is Production even without `--prod`. Bootstrap a new project deliberately in the dashboard with the intended production configuration; do not assume the first `deploy preview` is isolated. After every deployment inspect the environment and domain assignment in that exact project's dashboard.
 
+## Login branding
+
+The login page selects its branding server-side using `LOGIN_BRAND` (`pms`,
+`telu`, or `partel`). If unset, it matches `VERCEL_PROJECT_ID` against the project
+IDs in `targets.json`. Local development and unknown projects default to `pms`.
+An invalid explicit `LOGIN_BRAND` fails instead of silently showing the wrong brand.
+
+| Value | Login presentation |
+| --- | --- |
+| `pms` | Original Frieren streamside background and introductory copy, without institutional logos |
+| `telu` | DHO Telkom main logo |
+| `partel` | Existing SMK Pariwisata Telkom main logo and partner logo strip |
+
+Institutional main logos also appear on mobile. The shared background, sign-in
+form, authentication, and role redirects are unchanged.
+
+For predictable branding, set `LOGIN_BRAND` to the matching value in each Vercel
+project's Production and Preview environments, then redeploy. Alternatively,
+ensure Vercel's system environment variables expose `VERCEL_PROJECT_ID` to the
+application. Custom domains and preview URLs do not affect the selection.
+To preview a variant locally, run `LOGIN_BRAND=telu npm run dev` (or `partel` / `pms`).
+This setting is server-only; it does not need a `NEXT_PUBLIC_` prefix. No database
+seed or migration is needed. Changing local `.targets/*.env` files does not change
+Vercel's runtime environment.
+
 ## Authentication and domains
 
 Configure a distinct `AUTH_SECRET` per project (and preferably per environment). Use each deployment's correct canonical domain for `AUTH_URL` / legacy `NEXTAUTH_URL` if configured; do not carry PMS's URL to Telu or Partel. Keep localhost URLs in Development only. Review trusted-host settings (`AUTH_TRUST_HOST`) against the actual hosting/proxy setup, and avoid conflicting legacy/new auth variable values. Preview URLs must not redirect authentication to Production. Keep cookies host-scoped; do not introduce a shared parent-domain cookie across projects. Existing credentials auth and application code are unchanged. Verify login, redirects, role gates, sign-out and cookie isolation on each actual domain after manual setup.
