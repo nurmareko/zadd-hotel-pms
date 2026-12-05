@@ -1,0 +1,47 @@
+{
+  "pms": {
+    "projectName": "zadd-hotel-pms",
+    "projectId": "prj_PgLjMdvwvyGElbqMglZix2QAYNZl",
+    "orgId": "team_YVL0nJ7WxGfGXlf2hzmYUoV9",
+    "databases": {
+      "development": {
+        "host": "ep-little-fog-aobrofck.c-2.ap-southeast-1.aws.neon.tech",
+        "database": "neondb",
+        "schema": "public",
+        "port": "5432"
+      },
+      "preview": null,
+      "production": null
+    }
+  },
+  "telu": {
+    "projectName": "zadd-hotel-telu",
+    "projectId": "prj_x8Loq28sct2xmItK0bYbVKgkIZ6K",
+    "orgId": "team_YVL0nJ7WxGfGXlf2hzmYUoV9",
+    "databases": {
+          "development": null,
+          "preview": null,
+          "production": {
+            "host": "ep-morning-grass-bix3lusy.c-5.ap-southeast-1.aws.neon.tech",
+            "database": "neondb",
+            "schema": "public",
+            "port": "5432"
+          }
+        }
+  },
+  "partel": {
+    "projectName": "zadd-hotel-partel",
+    "projectId": "prj_frp79D2AWcuMoc97EJG6OytKHTpt",
+    "orgId": "team_YVL0nJ7WxGfGXlf2hzmYUoV9",
+    "databases": {
+      "development": null,
+      "preview": null,
+      "production": {
+        "host": "ep-weathered-bird-bimwt21j.c-5.ap-southeast-1.aws.neon.tech",
+        "database": "neondb",
+        "schema": "public",
+        "port": "5432"
+      }
+    }
+  }
+}
