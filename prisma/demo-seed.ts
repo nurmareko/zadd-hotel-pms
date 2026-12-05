@@ -135,17 +135,17 @@ const purposeOfVisitPool = ["Bisnis", "Liburan", "Keluarga", "Acara"] as const;
 const additionalFrontOfficeUsers = [
   {
     username: "fo2",
-    fullName: "Front Office Agent 2",
+    fullName: "Front Office Staff 2",
     password: "fo123",
   },
   {
     username: "fo3",
-    fullName: "Front Office Agent 3",
+    fullName: "Front Office Staff 3",
     password: "fo123",
   },
   {
     username: "fo4",
-    fullName: "Front Office Agent 4",
+    fullName: "Front Office Staff 4",
     password: "fo123",
   },
 ] as const;

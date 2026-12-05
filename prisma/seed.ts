@@ -34,7 +34,7 @@ const users = [
   },
   {
     username: "fo1",
-    fullName: "Front Office Agent 1",
+    fullName: "Front Office Staff 1",
     roleCode: "FO",
     password: "fo123",
   },
