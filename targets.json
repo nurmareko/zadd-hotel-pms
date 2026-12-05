@@ -11,7 +11,12 @@
         "port": "5432"
       },
       "preview": null,
-      "production": null
+      "production": {
+        "host": "ep-little-fog-aobrofck.c-2.ap-southeast-1.aws.neon.tech",
+        "database": "neondb",
+        "schema": "public",
+        "port": "5432"
+      }
     }
   },
   "telu": {
