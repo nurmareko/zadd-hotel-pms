@@ -215,16 +215,23 @@ export function safeReleasePath(path) {
   return !path.split("/").some((part) => part.startsWith(".env") || [".vercel", ".git", ".targets", "node_modules"].includes(part)) && !/\.(pem|key)$/i.test(path);
 }
 
-function copyRelease(workspace) {
-  if (git(["status", "--porcelain", "--untracked-files=no"]).trim()) fail("Deploy requires a clean tracked working tree. Review and commit manually first; untracked files are not deployed.");
-  for (const path of git(["ls-files", "-z"]).split("\0").filter(Boolean)) {
+export function copyReleaseFiles(workspace, paths, sourceRoot = root) {
+  for (const path of paths) {
     if (!safeReleasePath(path)) fail("Tracked secret/local-state path found; release refused.");
-    const source = join(root, path);
+    // Root skill packs are development tooling, not release inputs. Skip them
+    // before lstat so their tracked symlinks are never followed or uploaded.
+    if ([".agents", ".claude"].includes(path.split("/")[0])) continue;
+    const source = join(sourceRoot, path);
     if (!lstatSync(source).isFile()) fail("Release files must be regular files (no symlinks or submodules).");
     const destination = join(workspace, path);
     mkdirSync(dirname(destination), { recursive: true });
     copyFileSync(source, destination);
   }
+}
+
+function copyRelease(workspace) {
+  if (git(["status", "--porcelain", "--untracked-files=no"]).trim()) fail("Deploy requires a clean tracked working tree. Review and commit manually first; untracked files are not deployed.");
+  copyReleaseFiles(workspace, git(["ls-files", "-z"]).split("\0").filter(Boolean));
 }
 
 export async function main(args) {

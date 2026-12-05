@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import test from "node:test";
 import * as targetRunner from "./target.mjs";
@@ -120,6 +123,38 @@ test("reset explicitly sequences reset, base seed, demo; no implicit generation"
   assert.deepEqual(status[0][1].slice(1, 3), ["migrate", "status"]);
   assert.ok(!status[0][1].includes("deploy"));
   assert.equal(commandPlan("db:demo", "/fixture").length, 1);
+});
+
+test("release packaging skips root skill directories without following their symlinks", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "zadd-release-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const output = join(root, "output");
+  mkdirSync(join(root, ".claude", "skills"), { recursive: true });
+  mkdirSync(join(root, ".agents", "skills"), { recursive: true });
+  mkdirSync(join(root, "src"));
+  writeFileSync(join(root, "src", "page.tsx"), "application source");
+  symlinkSync("/missing-skill", join(root, ".claude", "skills", "example"));
+  writeFileSync(join(root, ".agents", "skills", "SKILL.md"), "local instructions");
+  targetRunner.copyReleaseFiles(output, [".claude/skills/example", ".agents/skills/SKILL.md", "src/page.tsx"], root);
+  assert.equal(readFileSync(join(output, "src", "page.tsx"), "utf8"), "application source");
+  assert.equal(existsSync(join(output, ".claude")), false);
+  assert.equal(existsSync(join(output, ".agents")), false);
+});
+
+test("release packaging still rejects application symlinks and directories", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "zadd-release-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "src", ".claude"), { recursive: true });
+  symlinkSync("/missing-source", join(root, "src", "linked.ts"));
+  for (const path of ["src/linked.ts", "src/.claude"]) {
+    assert.throws(() => targetRunner.copyReleaseFiles(join(root, "output"), [path], root), /regular files/);
+  }
+});
+
+test("release packaging preserves secret-path rejection even inside tooling directories", () => {
+  for (const path of [".claude/.env", ".agents/private.key", ".targets/pms.production.env"]) {
+    assert.throws(() => targetRunner.copyReleaseFiles("unused", [path], "unused"), /secret\/local-state/);
+  }
 });
 
 test("release excludes every target env, root env, local link and key material", () => {
