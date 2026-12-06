@@ -78,11 +78,30 @@ Vercel now documents merge behavior for env pulls. Pulling to a fresh temporary 
 
 ## Release policy: one repository is not three isolated code branches
 
-**A push to a branch connected to all three Vercel projects can automatically deploy all three.** This CLI does not alter or override Git integration behavior. Choose one policy deliberately in the dashboard:
+Develop locally on `development`, or short-lived local task branches based on it.
+Keep `development` **local-only**, without a remote upstream. Do not publish it.
+Promote reviewed work to `main` for the user to publish; all hosted deployments
+continue to track `main`. Keep local work backed up separately: a local-only
+branch is not backed up on GitHub. Only remove completed task branches after
+checking that their commits are preserved and no open PR or teammate needs them.
 
-- For independent releases, disable automatic Git deployments for protected projects (or configure/review project-specific ignored-build/branch rules) and explicitly deploy approved revisions per target.
-- Alternatively, use separately controlled production branches and promote reviewed commits between them. Confirm Preview rules too: production branch separation alone does not stop Preview builds.
-- If all projects intentionally auto-deploy the same branch, treat every push as a coordinated three-project release.
+The intended deployment mapping is:
+
+| Project | Production branch | Release policy |
+| --- | --- | --- |
+| PMS | `main` | Automatic updates to the hosted development/demo site |
+| Telu | `main` | Reviewed production releases |
+| Partel | `main` | Reviewed production releases |
+
+No Vercel branch-tracking change is needed: PMS, Telu, and Partel stay on `main`.
+Leave their existing automatic-deployment settings unchanged. The CLI's
+`deploy production` command uploads the current tracked checkout, not the
+configured Git branch: use a reviewed, clean `main` checkout for all three
+production deployments and verify the current branch before deploying.
+
+Branch tracking does not disable Preview builds. Review each project's Preview
+policy and do not expose protected production credentials to development code.
+This CLI does not alter Git integration or the repository's default branch.
 
 Before a protected release: obtain a backup/restore plan, review migration SQL, run the required pure and dedicated-DB checks, rehearse non-destructive changes on PMS or use a separate isolated Preview database for destructive testing, apply compatible migrations explicitly to each destination, then deploy and verify each independently. Never put reset/seed/demo in a build command. Application rollback does not undo database migrations; prefer backward-compatible expand/contract changes.
 

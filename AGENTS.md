@@ -57,6 +57,13 @@ MUST update both files in the same change.
 
 ### Git and commits
 
+- Develop locally on `development`, or on short-lived local task branches based
+  on it. Keep `development` local-only: do not publish it or set a remote upstream.
+- Promote reviewed work to `main` for the user to publish. All deployments
+  (PMS, Telu, and Partel) track `main`; do not point deployments at `development`.
+- Before starting edits, check the current branch and working tree. Do not move
+  uncommitted user changes between branches without checking with the user.
+
 - Agents MUST NOT run `git commit` or `git push`. The user commits manually after
   reviewing the work. Agents may prepare or stage changes for review, but they
   must never create a commit or push it.
