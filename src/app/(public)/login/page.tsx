@@ -61,39 +61,7 @@ export default async function LoginPage() {
             </div>
           )}
 
-          {brand === "partel" ? (
-          <div className="flex items-center justify-between gap-3 rounded-md border border-white/80 bg-white px-3 py-2.5 shadow-sm">
-            <Image
-              src="/images/logo-fit-telkom.png"
-              alt="Fakultas Ilmu Terapan Telkom University"
-              width={837}
-              height={159}
-              priority
-              className="h-8 w-auto max-w-[58%] object-contain"
-            />
-            <Image
-              src="/images/logo-dho-telkom.png"
-              alt="Diploma of Hotel Operations Telkom University"
-              width={935}
-              height={939}
-              priority
-              className="h-11 w-11 shrink-0 object-contain"
-            />
-            <Image
-              src="/images/logo-cube.png"
-              alt="Partner Logo"
-              width={838}
-              height={965}
-              priority
-              className="h-11 w-auto shrink-0 object-contain"
-            />
-          </div>
-          ) : (
-            <div className="flex items-center justify-between border-t border-white/20 pt-6 text-[12px] font-medium text-white/75">
-              <span>Secure Access</span>
-              <span>Role-Based Workspace</span>
-            </div>
-          )}
+          <PartnerLogos />
         </section>
 
         <section className="flex flex-1 items-center justify-center bg-stone-50/95 px-6 py-10 sm:px-10 sm:py-16">
@@ -122,10 +90,41 @@ export default async function LoginPage() {
             </div>
 
             <LoginForm />
+            <div className="mt-8 md:hidden">
+              <PartnerLogos />
+            </div>
           </div>
         </section>
       </div>
     </main>
+  );
+}
+
+function PartnerLogos() {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-md border border-white/80 bg-white px-3 py-2.5 shadow-sm">
+      <Image
+        src="/images/logo-fit-telkom.png"
+        alt="Fakultas Ilmu Terapan Telkom University"
+        width={837}
+        height={159}
+        className="h-auto max-h-8 w-[50%] min-w-0 object-contain"
+      />
+      <Image
+        src="/images/logo-dho-telkom.png"
+        alt="Diploma of Hotel Operations Telkom University"
+        width={935}
+        height={939}
+        className="h-11 w-11 shrink-0 object-contain"
+      />
+      <Image
+        src="/images/logo-cube.png"
+        alt="Partner Logo"
+        width={838}
+        height={965}
+        className="h-11 w-auto shrink-0 object-contain"
+      />
+    </div>
   );
 }
 

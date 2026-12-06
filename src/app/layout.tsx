@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
+import { getAppBranding } from "@/lib/app-branding";
 import "./globals.css";
 
 
@@ -19,10 +20,7 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: "ZADD Hotel Management",
   },
-  icons: {
-    icon: "/icons/icon-192.png",
-    apple: "/icons/icon-192.png",
-  },
+  icons: getAppBranding(process.env.LOGIN_BRAND, process.env.VERCEL_PROJECT_ID).icons,
 };
 
 export const viewport: Viewport = {

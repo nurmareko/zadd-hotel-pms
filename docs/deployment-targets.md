@@ -99,12 +99,23 @@ An invalid explicit `LOGIN_BRAND` fails instead of silently showing the wrong br
 
 | Value | Login presentation |
 | --- | --- |
-| `pms` | Original Frieren streamside background and introductory copy, without institutional logos |
-| `telu` | DHO Telkom main logo |
-| `partel` | Existing SMK Pariwisata Telkom main logo and partner logo strip |
+| `pms` | Original Frieren streamside background and introductory copy; restored Frieren app icon |
+| `telu` | DHO Telkom main logo and app icon |
+| `partel` | Existing SMK Pariwisata Telkom main logo and app icon |
 
-Institutional main logos also appear on mobile. The shared background, sign-in
-form, authentication, and role redirects are unchanged.
+The bottom FIT Telkom / DHO Telkom / partner logo row is identical on **all**
+deployments, including PMS, and appears on desktop and mobile. Institutional
+main logos also appear on mobile. The shared background, sign-in form,
+authentication, and role redirects are unchanged.
+
+Browser favicons, Apple touch icons, and installed-app manifest icons use
+brand-specific paths under `/icons/{pms,telu,partel}/`. PMS's original Frieren
+favicon and PWA artwork are restored from Git history. Telu icons are generated
+from the existing DHO artwork, with safe padding for the maskable variant.
+`src/app/manifest.ts` serves `/manifest.webmanifest`; there is no competing static
+manifest or root favicon. Set branding **before building/deploying**, since
+metadata and the manifest may be cached or prerendered. Existing browser and
+installed-PWA icon caches may require time to refresh or reinstalling the app.
 
 For predictable branding, set `LOGIN_BRAND` to the matching value in each Vercel
 project's Production and Preview environments, then redeploy. Alternatively,
