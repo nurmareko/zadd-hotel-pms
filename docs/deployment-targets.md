@@ -78,11 +78,31 @@ Vercel now documents merge behavior for env pulls. Pulling to a fresh temporary 
 
 ## Release policy: one repository is not three isolated code branches
 
-**A push to a branch connected to all three Vercel projects can automatically deploy all three.** This CLI does not alter or override Git integration behavior. Choose one policy deliberately in the dashboard:
+Develop on `development`, or short-lived task branches based on it. Target
+ordinary development PRs at `development`; promote reviewed releases to `main`.
+Keep both long-lived branches. Only remove completed task branches after checking
+that their commits are merged and that no open PR or teammate still needs them.
 
-- For independent releases, disable automatic Git deployments for protected projects (or configure/review project-specific ignored-build/branch rules) and explicitly deploy approved revisions per target.
-- Alternatively, use separately controlled production branches and promote reviewed commits between them. Confirm Preview rules too: production branch separation alone does not stop Preview builds.
-- If all projects intentionally auto-deploy the same branch, treat every push as a coordinated three-project release.
+The intended deployment mapping is:
+
+| Project | Production branch | Release policy |
+| --- | --- | --- |
+| PMS | `development` | Automatic updates to the hosted development/demo site |
+| Telu | `main` | Reviewed production releases |
+| Partel | `main` | Reviewed production releases |
+
+One-time setup: publish `development`, then select it as the PMS project's
+Production branch in Vercel Settings → Environments → Production (Branch Tracking).
+At the time this workflow was introduced, PMS still tracked `main`; the remote
+branch must be published and this dashboard change completed to activate the mapping.
+Telu and Partel already track `main`; leave their existing automatic-deployment
+settings unchanged. The CLI's `deploy production` command uploads the current
+tracked checkout, not the configured Git branch: use `main` for Telu/Partel releases
+and `development` for PMS, and verify the current branch before deploying.
+
+Branch tracking does not disable Preview builds. Review each project's Preview
+policy and do not expose protected production credentials to development code.
+This CLI does not alter Git integration or the repository's default branch.
 
 Before a protected release: obtain a backup/restore plan, review migration SQL, run the required pure and dedicated-DB checks, rehearse non-destructive changes on PMS or use a separate isolated Preview database for destructive testing, apply compatible migrations explicitly to each destination, then deploy and verify each independently. Never put reset/seed/demo in a build command. Application rollback does not undo database migrations; prefer backward-compatible expand/contract changes.
 

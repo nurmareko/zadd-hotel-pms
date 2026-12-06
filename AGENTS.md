@@ -57,6 +57,13 @@ MUST update both files in the same change.
 
 ### Git and commits
 
+- Develop on `development`, or on short-lived task branches based on it. Target
+  development PRs at `development`; promote reviewed releases to `main`.
+- Keep `main` as the stable release branch for Telu and Partel. The PMS hosted
+  development/demo deployment should track `development`.
+- Before starting edits, check the current branch and working tree. Do not move
+  uncommitted user changes between branches without checking with the user.
+
 - Agents MUST NOT run `git commit` or `git push`. The user commits manually after
   reviewing the work. Agents may prepare or stage changes for review, but they
   must never create a commit or push it.
