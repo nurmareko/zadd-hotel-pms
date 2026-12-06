@@ -57,10 +57,10 @@ MUST update both files in the same change.
 
 ### Git and commits
 
-- Develop on `development`, or on short-lived task branches based on it. Target
-  development PRs at `development`; promote reviewed releases to `main`.
-- Keep `main` as the stable release branch for Telu and Partel. The PMS hosted
-  development/demo deployment should track `development`.
+- Develop locally on `development`, or on short-lived local task branches based
+  on it. Keep `development` local-only: do not publish it or set a remote upstream.
+- Promote reviewed work to `main` for the user to publish. All deployments
+  (PMS, Telu, and Partel) track `main`; do not point deployments at `development`.
 - Before starting edits, check the current branch and working tree. Do not move
   uncommitted user changes between branches without checking with the user.
 

@@ -78,27 +78,26 @@ Vercel now documents merge behavior for env pulls. Pulling to a fresh temporary 
 
 ## Release policy: one repository is not three isolated code branches
 
-Develop on `development`, or short-lived task branches based on it. Target
-ordinary development PRs at `development`; promote reviewed releases to `main`.
-Keep both long-lived branches. Only remove completed task branches after checking
-that their commits are merged and that no open PR or teammate still needs them.
+Develop locally on `development`, or short-lived local task branches based on it.
+Keep `development` **local-only**, without a remote upstream. Do not publish it.
+Promote reviewed work to `main` for the user to publish; all hosted deployments
+continue to track `main`. Keep local work backed up separately: a local-only
+branch is not backed up on GitHub. Only remove completed task branches after
+checking that their commits are preserved and no open PR or teammate needs them.
 
 The intended deployment mapping is:
 
 | Project | Production branch | Release policy |
 | --- | --- | --- |
-| PMS | `development` | Automatic updates to the hosted development/demo site |
+| PMS | `main` | Automatic updates to the hosted development/demo site |
 | Telu | `main` | Reviewed production releases |
 | Partel | `main` | Reviewed production releases |
 
-One-time setup: publish `development`, then select it as the PMS project's
-Production branch in Vercel Settings → Environments → Production (Branch Tracking).
-At the time this workflow was introduced, PMS still tracked `main`; the remote
-branch must be published and this dashboard change completed to activate the mapping.
-Telu and Partel already track `main`; leave their existing automatic-deployment
-settings unchanged. The CLI's `deploy production` command uploads the current
-tracked checkout, not the configured Git branch: use `main` for Telu/Partel releases
-and `development` for PMS, and verify the current branch before deploying.
+No Vercel branch-tracking change is needed: PMS, Telu, and Partel stay on `main`.
+Leave their existing automatic-deployment settings unchanged. The CLI's
+`deploy production` command uploads the current tracked checkout, not the
+configured Git branch: use a reviewed, clean `main` checkout for all three
+production deployments and verify the current branch before deploying.
 
 Branch tracking does not disable Preview builds. Review each project's Preview
 policy and do not expose protected production credentials to development code.
